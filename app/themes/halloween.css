@@ -1,0 +1,35 @@
+/**
+ * @name Halloween
+ * @author Obsidian
+ * @icon #f0a55c #2a1838
+ * @description Dark purple-black panels with a pumpkin-orange accent, crows drifting across the top and a little graveyard of tombstones and jack-o'-lanterns in the corner. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @base warm
+ * @license MIT
+ */
+html {
+  --h: 275; --s: 20%; --t: 32;
+  --accent: #e07a2b; --accent-dark: #b85f1c; --accent-light: #f0a55c; --on-accent: hsl(275, 33%, 10%);
+  --floor: hsl(275, 22%, 5%);
+  --wall: blur(18px) brightness(0.4) saturate(0.7) hue-rotate(-30deg);
+}
+
+/* Crows flying across the top of the window. Still if the system asks for reduced motion. */
+html body::after {
+  content: ""; position: fixed; top: 34px; left: 0; width: 200px; height: 60px;
+  z-index: 2147483000; pointer-events: none; opacity: 0.85;
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60'%3E%3Cpath transform='translate(30 30) scale(1)' d='M0 0 C-6 -8 -16 -10 -24 -6 C-16 -5 -10 -2 -6 2 L-2 2 L2 4 L6 2 C10 -2 16 -5 24 -6 C16 -10 6 -8 0 0 z M4 3 l4 -1 l-2 2 z' fill='%23120d16'/%3E%3Cpath transform='translate(90 14) scale(0.7)' d='M0 0 C-6 -8 -16 -10 -24 -6 C-16 -5 -10 -2 -6 2 L-2 2 L2 4 L6 2 C10 -2 16 -5 24 -6 C16 -10 6 -8 0 0 z M4 3 l4 -1 l-2 2 z' fill='%23120d16'/%3E%3Cpath transform='translate(150 40) scale(0.85)' d='M0 0 C-6 -8 -16 -10 -24 -6 C-16 -5 -10 -2 -6 2 L-2 2 L2 4 L6 2 C10 -2 16 -5 24 -6 C16 -10 6 -8 0 0 z M4 3 l4 -1 l-2 2 z' fill='%23120d16'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: obs-crows 28s linear infinite;
+}
+@keyframes obs-crows {
+  from { transform: translate(calc(100vw + 40px), 0); }
+  50% { transform: translate(45vw, 26px); }
+  to { transform: translate(-240px, -6px); }
+}
+@media (prefers-reduced-motion: reduce) { html body::after { animation: none; transform: translate(60vw, 0); } }
+/* A low orange glow behind the graveyard, like candlelight. */
+html::before {
+  content: ""; position: fixed; right: 0; bottom: 70px; width: 260px; height: 140px;
+  z-index: 2147483000; pointer-events: none;
+  background: radial-gradient(ellipse at 60% 80%, rgba(224,122,43,.18), transparent 70%);
+}

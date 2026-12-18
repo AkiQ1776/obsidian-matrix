@@ -1,0 +1,16 @@
+/**
+ * @name ClearVision
+ * @author Obsidian (inspired by ClearVision, github.com/ClearVision/ClearVision-v7, Apache-2.0)
+ * @icon #a8dcff #1f6fd1
+ * @description Your wallpaper shows clearly through light, see-through panels. Blue accent. Set how much wallpaper shows through with the slider.
+ * @slider opacity
+ * @base warm
+ * @credit Based on ClearVision by the ClearVision team
+ * @license MIT
+ */
+html {
+  --h: 220; --s: 12%; --t: 215;
+  --accent: #2780e6; --accent-dark: #1f66b8; --accent-light: #6aa8f0; --on-accent: #fff;
+  --floor: hsl(220, 14%, 5%);
+  --wall: brightness(0.8);
+}

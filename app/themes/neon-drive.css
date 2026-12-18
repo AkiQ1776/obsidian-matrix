@@ -1,0 +1,16 @@
+/**
+ * @name Neon Drive
+ * @author Obsidian
+ * @icon #3ff0ff #ff2e97
+ * @description Cyberpunk night: deep indigo panels, hot-pink accent, cyan links and a faint neon glow. Set how much wallpaper shows through with the slider.
+ * @slider opacity
+ * @base warm
+ * @license MIT
+ */
+html {
+  --h: 250; --s: 35%; --t: 190;
+  --accent: #ff3ea5; --accent-dark: #d42a86; --accent-light: #3ff0ff; --on-accent: #fff;
+  --floor: hsl(252, 38%, 4%);
+  --wall: blur(18px) brightness(0.4) hue-rotate(20deg) saturate(1.2);
+}
+html body[class] { --obs-glow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }

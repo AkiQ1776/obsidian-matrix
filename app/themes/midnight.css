@@ -1,0 +1,15 @@
+/**
+ * @name Midnight
+ * @author Obsidian
+ * @icon #5ff0c4 #046b4f
+ * @description Near-black glass over your wallpaper, green accent. Set how much wallpaper shows through with the slider.
+ * @slider opacity
+ * @base warm
+ * @license MIT
+ */
+html {
+  --h: 220; --s: 12%; --t: 210;
+  --accent: #02bd88; --accent-dark: #02966a; --accent-light: #4fe0b0; --on-accent: #fff;
+  --floor: hsl(220, 30%, 6%);
+  --wall: blur(14px) brightness(0.55);
+}

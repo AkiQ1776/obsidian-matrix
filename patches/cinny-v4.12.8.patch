@@ -1,0 +1,113 @@
+diff --git a/config.json b/config.json
+index a61bb96..c29b9eb 100644
+--- a/config.json
++++ b/config.json
+@@ -1,6 +1,6 @@
+ {
+-  "defaultHomeserver": 1,
+-  "homeserverList": ["converser.eu", "matrix.org", "mozilla.org", "unredacted.org", "xmr.se"],
++  "defaultHomeserver": 0,
++  "homeserverList": ["matrix.org", "converser.eu", "mozilla.org", "unredacted.org", "xmr.se"],
+   "allowCustomHomeservers": true,
+ 
+   "featuredCommunities": {
+diff --git a/index.html b/index.html
+index 2eefeee..2ecdd6b 100644
+--- a/index.html
++++ b/index.html
+@@ -4,8 +4,8 @@
+     <meta charset="UTF-8" />
+     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+-    <title>Cinny</title>
+-    <meta name="name" content="Cinny" />
++    <title>Obsidian</title>
++    <meta name="name" content="Obsidian" />
+     <meta name="author" content="Ajay Bura" />
+     <meta
+       name="description"
+diff --git a/public/manifest.json b/public/manifest.json
+index acdcd00..6ce5537 100644
+--- a/public/manifest.json
++++ b/public/manifest.json
+@@ -1,6 +1,6 @@
+ {
+-  "name": "Cinny",
+-  "short_name": "Cinny",
++  "name": "Obsidian",
++  "short_name": "Obsidian",
+   "description": "Yet another matrix client",
+   "dir": "auto",
+   "lang": "en-US",
+diff --git a/src/app/features/create-room/CreateRoom.tsx b/src/app/features/create-room/CreateRoom.tsx
+index 94799f6..450d1a4 100644
+--- a/src/app/features/create-room/CreateRoom.tsx
++++ b/src/app/features/create-room/CreateRoom.tsx
+@@ -91,7 +91,8 @@ export function CreateRoomForm({
+   const { additionalCreators, addAdditionalCreator, removeAdditionalCreator } =
+     useAdditionalCreators();
+   const [federation, setFederation] = useState(true);
+-  const [encryption, setEncryption] = useState(false);
++  // Obsidian: new rooms are end-to-end encrypted unless you switch it off.
++  const [encryption, setEncryption] = useState(true);
+   const [knock, setKnock] = useState(false);
+   const [advance, setAdvance] = useState(false);
+ 
+diff --git a/src/app/features/settings/about/About.tsx b/src/app/features/settings/about/About.tsx
+index d3dcde9..c85320f 100644
+--- a/src/app/features/settings/about/About.tsx
++++ b/src/app/features/settings/about/About.tsx
+@@ -45,10 +45,10 @@ export function About({ requestClose }: AboutProps) {
+                 <Box direction="Column" gap="300">
+                   <Box direction="Column" gap="100">
+                     <Box gap="100" alignItems="End">
+-                      <Text size="H3">Cinny</Text>
++                      <Text size="H3">Obsidian</Text>
+                       <Text size="T200">v4.12.8</Text>
+                     </Box>
+-                    <Text>Yet another matrix client.</Text>
++                    <Text>A private Matrix client, built on Cinny (AGPL-3.0).</Text>
+                   </Box>
+ 
+                   <Box gap="200" wrap="Wrap">
+diff --git a/src/app/pages/client/ClientNonUIFeatures.tsx b/src/app/pages/client/ClientNonUIFeatures.tsx
+index ce952bf..1c904a2 100644
+--- a/src/app/pages/client/ClientNonUIFeatures.tsx
++++ b/src/app/pages/client/ClientNonUIFeatures.tsx
+@@ -57,14 +57,19 @@ function FaviconUpdater() {
+   useEffect(() => {
+     let notification = false;
+     let highlight = false;
++    let count = 0;
+     roomToUnread.forEach((unread) => {
+       if (unread.total > 0) {
+         notification = true;
+       }
+       if (unread.highlight > 0) {
+         highlight = true;
++        count += unread.highlight;
+       }
+     });
++    // Obsidian: the title carries the mention count "(3) Obsidian" (a bare "Obsidian" for
++    // unread without mentions, "• Obsidian" for that case) so the tray badge can read it.
++    document.title = count > 0 ? `(${count}) Obsidian` : notification ? '• Obsidian' : 'Obsidian';
+ 
+     if (notification) {
+       setFavicon(highlight ? LogoHighlightSVG : LogoUnreadSVG);
+diff --git a/src/app/pages/client/WelcomePage.tsx b/src/app/pages/client/WelcomePage.tsx
+index 6a25392..a451e6e 100644
+--- a/src/app/pages/client/WelcomePage.tsx
++++ b/src/app/pages/client/WelcomePage.tsx
+@@ -15,10 +15,10 @@ export function WelcomePage() {
+         <PageHeroSection>
+           <PageHero
+             icon={<img width="70" height="70" src={CinnySVG} alt="Cinny Logo" />}
+-            title="Welcome to Cinny"
++            title="Welcome to Obsidian"
+             subTitle={
+               <span>
+-                Yet another matrix client.{' '}
++                A private Matrix client, built on Cinny.{' '}
+                 <a
+                   href="https://github.com/cinnyapp/cinny/releases"
+                   target="_blank"

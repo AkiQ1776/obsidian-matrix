@@ -1,0 +1,16 @@
+/**
+ * @name Pentecost
+ * @author Obsidian
+ * @icon #f6b26b #8a1d16
+ * @description Tongues of fire: dark ember-red panels with a flame-orange accent. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @group church
+ * @base warm
+ * @license MIT
+ */
+html {
+  --h: 8; --s: 26%; --t: 35;
+  --accent: #e0683a; --accent-dark: #bb522b; --accent-light: #f0a06e; --on-accent: hsl(8, 43%, 10%);
+  --floor: hsl(8, 29%, 5%);
+  --wall: blur(18px) brightness(0.45) saturate(0.95);
+}

@@ -1,0 +1,16 @@
+/**
+ * @name Frosted Glass
+ * @author Obsidian (inspired by Frosted Glass by Gibbu, github.com/DiscordStyles/FrostedGlass, MIT)
+ * @icon #dcebff #5a78a8
+ * @description Panels like frosted glass: the wallpaper is softly blurred behind everything. Set how much wallpaper shows through with the slider.
+ * @slider opacity
+ * @base warm
+ * @credit Based on Frosted Glass by Gibbu
+ * @license MIT
+ */
+html {
+  --h: 230; --s: 20%; --t: 220;
+  --accent: #8ab4ff; --accent-dark: #6a94e0; --accent-light: #b5ceff; --on-accent: #fff;
+  --floor: hsl(230, 22%, 5%);
+  --wall: blur(26px) brightness(0.7) saturate(1.1);
+}

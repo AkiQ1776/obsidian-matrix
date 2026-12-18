@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Obsidian
+GenericName=Matrix Client
+Comment=Private Matrix chat with calls and screen share
+Exec=@RUN@ %U
+Icon=obsidian-matrix
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=Matrix;Chat;Cinny;Element;
+MimeType=x-scheme-handler/matrix;
+StartupWMClass=obsidian-matrix
+StartupNotify=true

@@ -1,0 +1,32 @@
+/**
+ * @name Christmas
+ * @author Obsidian
+ * @icon #e3b35c #8e1f2a
+ * @description Evergreen panels, warm cream text, holly-red accent with gold links. Cosy, not flashy. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @group church
+ * @base warm
+ * @license MIT
+ */
+html {
+  --h: 150; --s: 24%; --t: 40;
+  --accent: #c8424a; --accent-dark: #a2333a; --accent-light: #e3b35c; --on-accent: hsl(150, 40%, 10%);
+  --floor: hsl(150, 27%, 5%);
+  --wall: blur(18px) brightness(0.45) saturate(0.95);
+}
+
+/* Gently falling snow, soft and sparse. Stays still if the system asks for reduced motion. */
+html body::after {
+  content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; opacity: 0.35;
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 18%, #fff 50%, transparent 52%),
+    radial-gradient(2.2px 2.2px at 37% 62%, #fff 50%, transparent 52%),
+    radial-gradient(1.2px 1.2px at 68% 28%, #fff 50%, transparent 52%),
+    radial-gradient(2.6px 2.6px at 84% 74%, #fff 50%, transparent 52%),
+    radial-gradient(1.4px 1.4px at 52% 88%, #fff 50%, transparent 52%),
+    radial-gradient(3px 3px at 23% 44%, #fff 50%, transparent 52%);
+  background-size: 220px 220px, 300px 300px, 260px 260px, 340px 340px, 180px 180px, 400px 400px;
+  animation: obs-snow 40s linear infinite;
+}
+@keyframes obs-snow { to { background-position: 73px 220px, 100px 300px, 86px 260px, 113px 340px, 60px 180px, 133px 400px; } }
+@media (prefers-reduced-motion: reduce) { html body::after { animation: none; } }

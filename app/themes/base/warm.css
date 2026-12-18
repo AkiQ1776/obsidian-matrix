@@ -1,0 +1,58 @@
+/* Shared body of Obsidian's warm themes (Ember and the church-year themes). Each theme only
+   sets its colours: --h/--s (panel hue, saturation), --t (text hue), the accent shades,
+   --floor (behind the wallpaper) and --wall (how the wallpaper is dimmed).
+   Tokens like $Surface.Container are Cinny's (folds) colour variables; themes.js turns them
+   into the real hashed names of the bundled Cinny build. */
+html {
+  --o: var(--obs-opacity, 0.8);
+  background: var(--floor) !important;
+}
+html body[class] {
+  background: transparent;
+  $Background.Container: hsla(var(--h), var(--s), 7%, calc(var(--o) * 0.9));
+  $Background.ContainerHover: hsla(var(--h), var(--s), 12%, var(--o));
+  $Background.ContainerActive: hsla(var(--h), var(--s), 15%, var(--o));
+  $Background.ContainerLine: hsla(var(--t), 30%, 60%, 0.14);
+  $Background.OnContainer: hsl(var(--t), 35%, 82%);
+  $Surface.Container: hsla(var(--h), var(--s), 9%, var(--o));
+  $Surface.ContainerHover: hsla(var(--h), var(--s), 13%, var(--o));
+  $Surface.ContainerActive: hsla(var(--h), var(--s), 16%, var(--o));
+  $Surface.ContainerLine: hsla(var(--t), 30%, 60%, 0.16);
+  $Surface.OnContainer: hsl(var(--t), 35%, 82%);
+  $SurfaceVariant.Container: hsla(var(--h), var(--s), 12%, var(--o));
+  $SurfaceVariant.ContainerHover: hsla(var(--h), var(--s), 16%, var(--o));
+  $SurfaceVariant.ContainerActive: hsla(var(--h), var(--s), 19%, var(--o));
+  $SurfaceVariant.ContainerLine: hsla(var(--t), 30%, 60%, 0.18);
+  $SurfaceVariant.OnContainer: hsl(var(--t), 35%, 82%);
+  $Primary.Main: var(--accent);
+  $Primary.MainHover: var(--accent-light);
+  $Primary.MainActive: var(--accent-dark);
+  $Primary.MainLine: var(--accent-dark);
+  $Primary.OnMain: var(--on-accent);
+  $Primary.Container: color-mix(in srgb, var(--accent) 22%, hsl(var(--h), var(--s), 12%));
+  $Primary.ContainerHover: color-mix(in srgb, var(--accent) 28%, hsl(var(--h), var(--s), 12%));
+  $Primary.ContainerActive: color-mix(in srgb, var(--accent) 34%, hsl(var(--h), var(--s), 12%));
+  $Primary.ContainerLine: color-mix(in srgb, var(--accent) 45%, hsl(var(--h), var(--s), 12%));
+  $Primary.OnContainer: var(--accent-light);
+  $Secondary.Main: hsl(var(--t), 30%, 84%);
+  $Secondary.MainHover: hsl(var(--t), 30%, 78%);
+  $Secondary.MainActive: hsl(var(--t), 30%, 72%);
+  $Secondary.MainLine: hsl(var(--t), 30%, 66%);
+  $Secondary.OnMain: hsl(var(--h), var(--s), 8%);
+  $Secondary.Container: hsla(var(--h), var(--s), 17%, 0.95);
+  $Secondary.ContainerHover: hsla(var(--h), var(--s), 21%, 0.95);
+  $Secondary.ContainerActive: hsla(var(--h), var(--s), 25%, 0.95);
+  $Secondary.ContainerLine: hsla(var(--h), var(--s), 29%, 0.95);
+  $Secondary.OnContainer: hsl(var(--t), 35%, 82%);
+  $Other.FocusRing: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+/* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
+html body[class]::before {
+  content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
+  background: var(--obs-wallpaper, none) center / cover fixed;
+  filter: var(--wall);
+}
+/* Menus and dialogs stay readable over the wallpaper: frosted instead of see-through. */
+html body[class] [role="dialog"], html body[class] [role="menu"] {
+  backdrop-filter: blur(22px) saturate(1.1);
+}

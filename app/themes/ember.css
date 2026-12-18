@@ -1,0 +1,15 @@
+/**
+ * @name Ember
+ * @author Obsidian
+ * @icon #f7c47c #8a4212
+ * @description Warm, low-glare dark theme for sensitive eyes: brown-black panels, soft cream text, amber accent. Your wallpaper glows faintly through, dimmed and warmed; set how much with the slider.
+ * @slider opacity
+ * @base warm
+ * @license MIT
+ */
+html {
+  --h: 25; --s: 18%; --t: 38;
+  --accent: #d9963f; --accent-dark: #b97a2b; --accent-light: #e8b26e; --on-accent: hsl(25, 30%, 10%);
+  --floor: hsl(25, 20%, 5%);
+  --wall: blur(18px) brightness(0.5) sepia(0.35) saturate(0.9);
+}

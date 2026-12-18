@@ -1,0 +1,16 @@
+/**
+ * @name Ascension
+ * @author Obsidian
+ * @icon #e8eef6 #2d5b86
+ * @description Sky-blue panels with cloud-white text and a pale gold accent. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @group church
+ * @base warm
+ * @license MIT
+ */
+html {
+  --h: 205; --s: 28%; --t: 210;
+  --accent: #d9c07a; --accent-dark: #b39b56; --accent-light: #a9cdea; --on-accent: hsl(205, 47%, 10%);
+  --floor: hsl(205, 31%, 5%);
+  --wall: blur(18px) brightness(0.48) saturate(0.85);
+}

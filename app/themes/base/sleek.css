@@ -1,0 +1,12 @@
+/* Applied under every theme: softer corners, shadows and quieter motion.
+   Cinny's class names are hashed, so this sticks to roles and element types. */
+html [role="menu"], html [role="dialog"], html [role="tooltip"] {
+  border-radius: .875rem; box-shadow: 0 .75rem 2rem #00000059;
+}
+html a, html button, html [role="button"], html [role="menuitem"] {
+  transition: background-color .15s ease, color .15s ease, border-radius .2s ease;
+}
+html ::-webkit-scrollbar { width: 8px; height: 8px; }
+html ::-webkit-scrollbar-thumb { border-radius: 8px; background: color-mix(in srgb, currentColor 18%, transparent); border: 2px solid transparent; background-clip: padding-box; }
+html ::-webkit-scrollbar-track { background: transparent; }
+@media (prefers-reduced-motion: reduce) { html * { transition: none !important; } }

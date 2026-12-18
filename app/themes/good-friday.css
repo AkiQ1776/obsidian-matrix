@@ -1,0 +1,16 @@
+/**
+ * @name Good Friday
+ * @author Obsidian
+ * @icon #c05a60 #1a1012
+ * @description Near-black, solemn and still, with one deep crimson accent. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @group church
+ * @base warm
+ * @license MIT
+ */
+html {
+  --h: 0; --s: 6%; --t: 25;
+  --accent: #9e2f35; --accent-dark: #7d242a; --accent-light: #c05a60; --on-accent: hsl(0, 10%, 10%);
+  --floor: hsl(0, 7%, 5%);
+  --wall: blur(22px) brightness(0.32) grayscale(0.7);
+}

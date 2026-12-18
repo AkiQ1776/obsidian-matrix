@@ -1,0 +1,16 @@
+/**
+ * @name Easter
+ * @author Obsidian
+ * @icon #f6e7b0 #b07a5c
+ * @description Dawn after the dark: soft lily and sunrise tones on a warm dusk base, with a gold accent. Kept dim and easy on the eyes. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @group church
+ * @base warm
+ * @license MIT
+ */
+html {
+  --h: 300; --s: 10%; --t: 45;
+  --accent: #e8c25a; --accent-dark: #c49d3a; --accent-light: #f2d98f; --on-accent: hsl(300, 17%, 10%);
+  --floor: hsl(300, 11%, 5%);
+  --wall: blur(18px) brightness(0.5) saturate(0.9) sepia(0.15);
+}
