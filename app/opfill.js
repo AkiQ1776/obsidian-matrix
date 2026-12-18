@@ -9,16 +9,24 @@ const path = require('path');
 const HOSTS = ['matrix.org', 'app.cinny.in', 'cinny.in', 'app.element.io', 'element.io'];
 
 // True when the 1Password CLI is installed; filling is skipped otherwise.
-function available() {
+// Full path to the 1Password CLI, or ''. Apps started from a desktop launcher may get
+// no PATH at all, so the usual install folders are checked as well.
+function findOp() {
   const bin = process.platform === 'win32' ? 'op.exe' : 'op';
-  return (process.env.PATH || process.env.Path || '').split(path.delimiter).some(d => {
-    try { fs.accessSync(path.join(d, bin), fs.constants.X_OK); return true; } catch { return false; }
-  });
+  const dirs = (process.env.PATH || process.env.Path || '').split(path.delimiter).filter(Boolean);
+  if (process.platform !== 'win32') dirs.push('/usr/bin', '/usr/local/bin', '/usr/sbin', '/opt/1Password', path.join(require('os').homedir(), '.local/bin'));
+  for (const d of dirs) {
+    const p = path.join(d, bin);
+    try { fs.accessSync(p, fs.constants.X_OK); return p; } catch {}
+  }
+  return '';
 }
+
+function available() { return !!findOp(); }
 
 function op(args) {
   return new Promise((resolve, reject) => {
-    execFile(process.platform === 'win32' ? 'op.exe' : 'op', args, { timeout: 120000, windowsHide: true, maxBuffer: 8 << 20 }, (err, out, errOut) => {
+    execFile(findOp(), args, { timeout: 120000, windowsHide: true, maxBuffer: 8 << 20 }, (err, out, errOut) => {
       if (err) reject(new Error((errOut || err.message).trim().slice(0, 200)));
       else resolve(out);
     });
