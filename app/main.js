@@ -180,6 +180,7 @@ function watchStyles() {
 async function themeAction(action, arg) {
   switch (action) {
     case 'vars': return themes.colorVars(DIST);
+    case 'frame-css': return themes.frameCss();
     case 'list': return { ...themes.list(), holidayMode: holidays.mode() };
     case 'holiday-mode': holidays.setMode(String(arg)); seasonCheck(); return { ...themes.list(), holidayMode: holidays.mode() };
     case 'toggle': themes.setEnabled(String(arg.id), !!arg.on); await applyStyles(); return themes.list();
@@ -220,8 +221,10 @@ function show() {
 }
 
 function setupSession(ses) {
-  ses.setPermissionRequestHandler((wc, perm, cb) => {
-    const ok = ALLOWED_PERMISSIONS.has(perm);
+  ses.setPermissionRequestHandler((wc, perm, cb, details) => {
+    // OBS_NO_CAMERA=1: never open a camera (test instances share the real PC's webcam).
+    const cam = process.env.OBS_NO_CAMERA && perm === 'media' && (details.mediaTypes || []).includes('video');
+    const ok = ALLOWED_PERMISSIONS.has(perm) && !cam;
     if (!ok) console.log('obsidian: denied permission', perm);
     cb(ok);
   });
@@ -383,7 +386,9 @@ async function hwFix() {
   let osr = '';
   try { osr = fs.readFileSync('/etc/os-release', 'utf8'); } catch {}
   const ids = (osr.match(/^(ID|ID_LIKE)=.*$/gm) || []).join(' ').toLowerCase();
-  const pm = /arch|cachyos|manjaro|endeavour/.test(ids) ? 'pacman' : /fedora|rhel/.test(ids) ? 'dnf' : 'apt';
+  const pm = /arch|cachyos|manjaro|endeavour/.test(ids) ? 'pacman' : /fedora|rhel/.test(ids) ? 'dnf'
+    : /debian|ubuntu/.test(ids) ? 'apt' : null;
+  if (!pm) return null;   // unknown distro: no command is better than a wrong one
   const gpu = vendor === 0x8086 ? 'intel' : vendor === 0x1002 ? 'amd' : vendor === 0x10de ? 'nvidia' : 'unknown';
   const pkgs = {
     apt: { intel: 'intel-media-va-driver-non-free i965-va-driver vainfo', amd: 'mesa-va-drivers vainfo',
@@ -430,11 +435,17 @@ if (!app.requestSingleInstanceLock()) {
   });
   ipcMain.handle('obs-holiday-pending', e => (mine(e) ? seasonCheckPending() : null));
   ipcMain.handle('obs-hw-fix', e => (mine(e) ? hwFix() : null));
+  ipcMain.handle('obs-op-fill', e => { if (mine(e)) fillLogin(); });
+  ipcMain.handle('obs-op-available', e => mine(e) && opfill.available());
   ipcMain.handle('obs-copy', (e, text) => { if (mine(e)) clipboard.writeText(String(text)); });
   ipcMain.handle('obs-share-audio', (e, on) => {
     if (!mine(e) || !shareaudio.supported()) return false;
     if (!on) { shareaudio.stop(); return true; }
-    return shareaudio.start().catch(err => { console.log('obsidian: share audio failed:', err.message); return false; });
+    return shareaudio.start().catch(err => {
+      console.log('obsidian: share audio failed:', err.message);
+      new Notification({ title: 'Sharing without sound', body: err.message, icon: ICON }).show();
+      return false;
+    });
   });
   ipcMain.handle('obs-themes', (e, action, arg) => {
     if (!mine(e)) return null;

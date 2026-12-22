@@ -1,0 +1,46 @@
+/* Element Call (the iframe inside a call room) in Obsidian's palette. Sent to the iframe by
+   preload.js only while the Obsidian theme is on; main.js prepends :root { --obs-glow }.
+   Element Call uses Compound design tokens (--cpd-*); setting them is the stable way to reskin it. */
+:root, body, [class*="cpd-theme"] {
+  --ink: #e8e2da; --ink-dim: #b4ab9f; --accent: #ff9a3c; --accent-light: #ffb36b; --accent-dark: #d9480f;
+  --cpd-color-theme-bg: #130f0b !important;
+  --cpd-color-bg-canvas-default: #130f0b !important;
+  --cpd-color-bg-canvas-default-level-1: #1c1814 !important;
+  --cpd-color-bg-canvas-disabled: #221e1a !important;
+  --cpd-color-bg-subtle-primary: #24201c !important;
+  --cpd-color-bg-subtle-secondary: #1c1814 !important;
+  --cpd-color-bg-subtle-secondary-level-0: #181410 !important;
+  --cpd-color-bg-action-primary-rest: #e8e2da !important;
+  --cpd-color-bg-action-primary-hovered: #f1ece5 !important;
+  --cpd-color-bg-action-primary-pressed: #d3ccc2 !important;
+  --cpd-color-bg-action-secondary-rest: #221e1a !important;
+  --cpd-color-bg-action-secondary-hovered: #2f2b27 !important;
+  --cpd-color-bg-action-secondary-pressed: #383430 !important;
+  --cpd-color-bg-action-tertiary-hovered: #2f2b27 !important;
+  --cpd-color-bg-action-tertiary-selected: #383430 !important;
+  --cpd-color-bg-accent-rest: #ff9a3c !important;
+  --cpd-color-bg-accent-hovered: #ffb36b !important;
+  --cpd-color-bg-accent-pressed: #e8862e !important;
+  --cpd-color-bg-accent-selected: #ff9a3c !important;
+  --cpd-color-text-primary: #e8e2da !important;
+  --cpd-color-text-secondary: #b4ab9f !important;
+  --cpd-color-text-on-solid-primary: #1d1209 !important;
+  --cpd-color-text-action-accent: #ffb36b !important;
+  --cpd-color-text-link-external: #ffb36b !important;
+  --cpd-color-text-badge-accent: #ffb36b !important;
+  --cpd-color-icon-primary: #e8e2da !important;
+  --cpd-color-icon-secondary: #b4ab9f !important;
+  --cpd-color-icon-accent-primary: #ff9a3c !important;
+  --cpd-color-border-focused: #ff9a3c !important;
+  --cpd-color-border-accent: #ff9a3c !important;
+  --cpd-color-border-interactive-primary: #4f4b47 !important;
+  --cpd-color-border-interactive-secondary: #383430 !important;
+  --cpd-color-border-interactive-hovered: #706c68 !important;
+  --cpd-color-border-disabled: #2f2b27 !important;
+}
+html, body { background: #130f0b !important; color: #e8e2da; }
+/* Focus: thin orange ring with a glow that follows --obs-glow */
+:focus-visible { outline: 2px solid rgb(255 154 60 / .8) !important; box-shadow: 0 0 calc(var(--obs-glow, 1) * 10px) rgb(255 154 60 / calc(var(--obs-glow, 1) * .25)); }
+video { border-radius: 14px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgb(232 226 218 / .16); border-radius: 8px; }

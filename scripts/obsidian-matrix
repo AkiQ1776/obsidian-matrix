@@ -1,8 +1,64 @@
-#!/usr/bin/env bash
-# Starts Obsidian from this repo with the system Electron.
-ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+#!/bin/sh
+# Starts Obsidian. Downloads carry their own Electron in electron/; a source checkout, or a
+# system that cannot run that copy (NixOS, Alpine), uses the installed Electron instead.
+#   --setup   only do the one-time sandbox setup (called by install-launcher.sh)
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+OWN="$ROOT/electron/electron"
+BOX="$ROOT/electron/chrome-sandbox"
+
+tell() {
+  echo "Obsidian: $1" >&2
+  [ -t 2 ] && return
+  if command -v kdialog >/dev/null 2>&1; then kdialog --title Obsidian --error "$1"
+  elif command -v zenity >/dev/null 2>&1; then zenity --error --title=Obsidian --no-markup --text="$1"
+  elif command -v notify-send >/dev/null 2>&1; then notify-send Obsidian "$1"; fi
+}
+
+# Loads every library without opening a window, so it fails exactly when the app would.
+runs() { [ -x "$1" ] && ELECTRON_RUN_AS_NODE=1 "$1" -e 0 >/dev/null 2>&1; }
+
+# Chromium's sandbox needs unprivileged user namespaces. Ubuntu 23.10+ and some hardened
+# systems block them; the sandbox helper then has to belong to root.
+sandbox_ready() {
+  [ -u "$BOX" ] && [ "$(stat -c %u "$BOX")" = 0 ] && return 0
+  [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] && return 1
+  command -v unshare >/dev/null 2>&1 || return 0
+  unshare -Ur true 2>/dev/null
+}
+sandbox_setup() {
+  sandbox_ready && return 0
+  if [ -n "${APPIMAGE:-}" ]; then   # read-only, so the helper cannot be given to root
+    tell "This system blocks the security sandbox for AppImages (Ubuntu does this). Please install the .deb or Arch package instead."
+    return 1
+  fi
+  FIX='chown root:root "$1" && chmod 4755 "$1"'
+  if [ -t 0 ] && command -v sudo >/dev/null 2>&1; then
+    echo "This system needs one admin step so Obsidian's security sandbox can run."
+    sudo sh -c "$FIX" sh "$BOX"
+  elif command -v pkexec >/dev/null 2>&1; then pkexec sh -c "$FIX" sh "$BOX"
+  fi
+  sandbox_ready && return 0
+  tell "The security sandbox is blocked on this system. Run this once in a terminal, then start Obsidian again:
+
+sudo chown root:root '$BOX' && sudo chmod 4755 '$BOX'"
+  return 1
+}
+
+if runs "$OWN"; then
+  sandbox_setup || exit 1
+  [ "${1:-}" = "--setup" ] && exit 0
+  exec "$OWN" "$ROOT/app" "$@"
+fi
 for e in /usr/lib/electron44/electron /usr/lib/electron/electron "$(command -v electron 2>/dev/null)"; do
-  [ -n "$e" ] && [ -x "$e" ] && exec "$e" "$ROOT/app" "$@"
+  if [ -n "$e" ] && [ -x "$e" ]; then
+    [ "${1:-}" = "--setup" ] && exit 0
+    exec "$e" "$ROOT/app" "$@"
+  fi
 done
-echo "Obsidian: no Electron found (install electron44)" >&2
+if [ -x "$OWN" ]; then
+  LIBS="$(ldd "$OWN" 2>/dev/null | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ')"
+  tell "The included Electron cannot start here. Missing libraries: ${LIBS:-unknown (wrong CPU type, or a system without glibc)}"
+else
+  tell "No Electron found. Use a release download, which includes it, or install Electron 44."
+fi
 exit 1

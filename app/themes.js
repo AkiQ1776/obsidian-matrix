@@ -13,9 +13,11 @@ const USER_DIR = path.join(CONFIG_DIR, 'themes');
 const STATE = path.join(CONFIG_DIR, 'themes.json');
 const WALL_CACHE = path.join(CONFIG_DIR, 'wallpaper-cache.jpg');
 
-// First-run look: Ember over the bundled golden island wallpaper, title bar hidden (Linux; Windows keeps its own).
+// First-run look: the Obsidian theme (its own backdrop, no wallpaper), title bar hidden (Linux; Windows keeps its own).
 const BUILTIN_WALL = 'builtin:golden-island.jpg';
-const DEFAULT_STATE = { enabled: ['builtin:ember.css'], wallpaper: BUILTIN_WALL, hideTitleBar: process.platform !== 'win32', opacity: 0.96 };
+const OBSIDIAN = 'builtin:obsidian.css';
+const SKIN = 1; // bump to move every profile to the Obsidian look once more
+const DEFAULT_STATE = { enabled: [OBSIDIAN], wallpaper: '', hideTitleBar: process.platform !== 'win32', opacity: 0.96, skin: SKIN };
 
 function loadState() {
   let s;
@@ -24,6 +26,14 @@ function loadState() {
   if (typeof s.wallpaper !== 'string') s.wallpaper = '';
   if (typeof s.hideTitleBar !== 'boolean') s.hideTitleBar = false;
   if (typeof s.opacity !== 'number') s.opacity = 0.8;
+  // Existing profiles switch to the Obsidian theme once (the bundled
+  // wallpaper goes, a wallpaper you picked yourself stays). After that your choices stick.
+  if (s.skin !== SKIN) {
+    s.skin = SKIN;
+    s.enabled = [OBSIDIAN];
+    if (s.wallpaper === BUILTIN_WALL) s.wallpaper = '';
+    try { saveState(s); } catch {}
+  }
   return s;
 }
 
@@ -60,7 +70,9 @@ function readDir(dir, source) {
 }
 
 function all() {
-  return [...readDir(BUILTIN_DIR, 'builtin'), ...readDir(USER_DIR, 'user')];
+  // Obsidian (the house look) is listed first.
+  const list = [...readDir(BUILTIN_DIR, 'builtin'), ...readDir(USER_DIR, 'user')];
+  return [...list.filter(t => t.id === OBSIDIAN), ...list.filter(t => t.id !== OBSIDIAN)];
 }
 
 // For the settings tab: every theme plus its on/off state and stacking position.
@@ -210,6 +222,14 @@ function saveDecor(next) {
   return s;
 }
 
+// CSS for the Element Call iframe (sent by main.js to the frame's preload): the glow knob always,
+// the call palette only while the Obsidian theme is on.
+function frameCss() {
+  let glow = 1;
+  try { const m = /--obs-glow:\s*([\d.]+)/.exec(fs.readFileSync(path.join(BUILTIN_DIR, 'obsidian.css'), 'utf8')); if (m) glow = Number(m[1]); } catch {}
+  return `:root { --obs-glow: ${glow}; }\n` + (loadState().enabled.includes(OBSIDIAN) ? readBase('call') : '');
+}
+
 function stylesheets() {
   const s = loadState();
   const byId = new Map(all().map(t => [t.id, t]));
@@ -224,5 +244,5 @@ function stylesheets() {
   return out;
 }
 
-module.exports = { enabledList, setEnabledList, exists, CONFIG_DIR, USER_DIR, list, setEnabled, setWallpaper, stylesheets,
+module.exports = { frameCss, enabledList, setEnabledList, exists, CONFIG_DIR, USER_DIR, list, setEnabled, setWallpaper, stylesheets,
                    hideTitleBar, setHideTitleBar, setOpacity, iconColors, decorTheme, decorState, saveDecor, setWebDir, colorVars, COLOR_KEYS };

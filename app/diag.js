@@ -81,7 +81,7 @@ async function system(app) {
     for (const [bin, label] of [['/usr/bin/vainfo', 'vainfo'], ['/usr/bin/pactl', 'pactl'], ['/usr/bin/pw-cli', 'pipewire']])
       lines.push(`${label}: ${have(bin) ? 'installed' : 'missing'}`);
     const va = [];
-    for (const dir of ['/usr/lib/x86_64-linux-gnu/dri', '/usr/lib/dri'])
+    for (const dir of ['/usr/lib/x86_64-linux-gnu/dri', '/usr/lib/aarch64-linux-gnu/dri', '/usr/lib64/dri', '/usr/lib/dri'])
       try { va.push(...fs.readdirSync(dir).filter(f => /_drv_video\.so$/.test(f))); } catch {}
     lines.push('VA drivers: ' + ([...new Set(va)].join(' ') || 'none'));
   } else if (process.platform === 'win32') {

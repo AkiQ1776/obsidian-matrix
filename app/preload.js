@@ -28,12 +28,70 @@ contextBridge.exposeInMainWorld('obsWindow', {
 });
 
 // Runs a function in the page's own world (the page cannot see this preload's scope).
-const inPage = (fn, ...args) =>
-  webFrame.executeJavaScript('(' + fn.toString() + ')(' + args.map(a => JSON.stringify(a)).join(',') + ')');
+// Every-frame calls are also recorded as FRAME_KIT (see "Call frame rescue" below).
+let KIT = [];
+const inPage = (fn, ...args) => {
+  if (KIT) KIT.push('(' + fn.toString() + ')(' + args.map(a => JSON.stringify(typeof a === 'boolean' ? false : a)).join(',') + ')');
+  return webFrame.executeJavaScript('(' + fn.toString() + ')(' + args.map(a => JSON.stringify(a)).join(',') + ')');
+};
 
 // ---------------------------------------------------------------------------------------
 // Every frame: lighter screen share, screen-share audio, follow system audio.
 // ---------------------------------------------------------------------------------------
+
+// Obsidian's own chrome inside any frame (the Go-live picker and the call notices): dark glass,
+// warm off-white text, ember accents. The glow is multiplied by --obs-glow (main.js sends the
+// value, default 1; see app/themes/obsidian.css).
+const FRAME_CSS = `
+.obs-pk { position: fixed; inset: 0; z-index: 2147483003; display: grid; place-items: center; background: rgba(6,5,9,.6);
+  backdrop-filter: blur(10px); font: 14px/1.4 Inter, 'Noto Sans', 'DejaVu Sans', sans-serif; color: #e8e2da; }
+.obs-pk-card { width: min(420px, 92vw); padding: 22px; border-radius: 18px; box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(34,30,41,.94), rgba(17,15,21,.96)); backdrop-filter: blur(24px);
+  border: 1px solid rgba(232,226,218,.13); box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 calc(var(--obs-glow,1) * 40px) rgb(217 72 15 / calc(var(--obs-glow,1) * .10)); }
+.obs-pk-title { font-size: 18px; font-weight: 700; margin-bottom: 14px; }
+.obs-pk-lab { color: #b4ab9f; margin-bottom: 6px; }
+.obs-pk-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.obs-chip { padding: 8px 14px; border: 1px solid rgba(232,226,218,.14); border-radius: 10px; background: rgba(232,226,218,.05);
+  color: #e8e2da; cursor: pointer; font: inherit; font-weight: 600; transition: background .15s, border-color .15s; }
+.obs-chip:hover { background: rgba(232,226,218,.10); }
+.obs-chip.on { border-color: rgb(255 154 60 / .85); background: rgb(255 154 60 / .14); box-shadow: 0 0 calc(var(--obs-glow,1) * 12px) rgb(255 154 60 / calc(var(--obs-glow,1) * .22)); }
+.obs-pk-audio { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+.obs-pk-audio input { appearance: none; width: 17px; height: 17px; margin: 0; border-radius: 5px; border: 1px solid rgba(232,226,218,.28);
+  background: rgba(232,226,218,.06); display: grid; place-content: center; cursor: pointer; }
+.obs-pk-audio input:checked { background: #ff9a3c; border-color: #ff9a3c; }
+.obs-pk-audio input:checked::after { content: ""; width: 4px; height: 8px; border: solid #1d1209; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+.obs-pk-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.obs-pk-x, .obs-pk-go, .obs-mini { border: 0; border-radius: 10px; cursor: pointer; font: inherit; }
+.obs-pk-x { padding: 8px 14px; background: rgba(232,226,218,.08); color: #e8e2da; }
+.obs-pk-go { padding: 8px 18px; background: #ff9a3c; color: #1d1209; font-weight: 700; }
+.obs-pk-go:hover, .obs-mini:hover { background: #ffb36b; }
+.obs-pk button:focus-visible, .obs-note-box button:focus-visible { outline: 2px solid rgb(255 154 60 / .85); outline-offset: 2px; }
+.obs-note-box { position: fixed; left: 50%; transform: translateX(-50%); z-index: 2147483002; max-width: 560px; padding: 14px 16px;
+  border-radius: 16px; background: rgba(24,21,30,.92); backdrop-filter: blur(18px); border: 1px solid rgba(232,226,218,.13);
+  border-left: 3px solid #ff9a3c; color: #e8e2da; font: 13px/1.45 Inter, 'Noto Sans', 'DejaVu Sans', sans-serif; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+.obs-hwfix { bottom: 92px; }
+.obs-toast { top: 44px; font-size: 14px; }
+.obs-t-title { font-weight: 700; margin-bottom: 4px; }
+.obs-t-btns { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+.obs-hw-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.obs-hw-code { flex: 1; user-select: all; padding: 5px 8px; border-radius: 8px; background: rgba(0,0,0,.35); font-size: 12px; word-break: break-all; }
+.obs-mini { padding: 6px 12px; background: #ff9a3c; color: #1d1209; font-weight: 700; font-size: 12px; }
+.obs-mini.quiet { background: rgba(232,226,218,.1); color: #e8e2da; }
+.obs-mini.quiet:hover { background: rgba(232,226,218,.16); }
+`;
+{
+  const inject = css => {
+    let el = document.getElementById('obs-frame-style');
+    if (!el) { el = document.createElement('style'); el.id = 'obs-frame-style'; (document.head || document.documentElement).appendChild(el); }
+    el.textContent = FRAME_CSS + (css || '');
+  };
+  const go = () => {
+    inject('');
+    // Element Call (a sub-frame) gets its palette and the glow value from the main process.
+    ipcRenderer.invoke('obs-themes', 'frame-css').then(css => { if (typeof css === 'string') inject(css); }).catch(() => {});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else go();
+}
 
 // Quality picker shown before going live (in the call iframe), and sender tuning.
 inPage(() => {
@@ -41,19 +99,19 @@ inPage(() => {
   window.obsPickQuality = hasAudio => new Promise(async resolve => {
     const saved = JSON.parse(localStorage.getItem('obs-share-pick') || '{"p":1,"fps":30,"audio":true}');
     const d = document.createElement('div');
-    d.style.cssText = 'position:fixed;inset:0;z-index:2147483003;display:grid;place-items:center;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);font:14px system-ui,sans-serif;color:#fff';
-    const chip = (a, on) => `<button data-${a}="1" style="padding:8px 14px;border:1px solid ${on ? '#f0aa28' : '#fff3'};border-radius:9px;background:${on ? '#f0aa2833' : '#fff1'};color:#fff;cursor:pointer;font-weight:600">`;
+    d.className = 'obs-pk';
     let st = { ...saved };
+    const chip = (attr, val, on, label) => `<button data-${attr}="${val}" class="obs-chip${on ? ' on' : ''}">${label}</button>`;
     const draw = () => {
-      d.innerHTML = `<div style="width:min(420px,92vw);padding:22px;border-radius:16px;background:#1c1612;border:1px solid #f0aa2877;box-shadow:0 20px 60px #000a">
-        <div style="font-size:18px;font-weight:700;margin-bottom:14px">Go live</div>
-        <div style="opacity:.7;margin-bottom:6px">Quality</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${PRESETS.map((p, i) => `<button data-p="${i}" style="padding:8px 14px;border:1px solid ${st.p === i ? '#f0aa28' : '#fff3'};border-radius:9px;background:${st.p === i ? '#f0aa2833' : '#fff1'};color:#fff;cursor:pointer;font-weight:600">${p[0]}</button>`).join('')}</div>
-        <div style="opacity:.7;margin-bottom:6px">Frame rate</div>
-        <div style="display:flex;gap:8px;margin-bottom:14px">${[30, 60].map(f => `<button data-f="${f}" style="padding:8px 14px;border:1px solid ${st.fps === f ? '#f0aa28' : '#fff3'};border-radius:9px;background:${st.fps === f ? '#f0aa2833' : '#fff1'};color:#fff;cursor:pointer;font-weight:600">${f} fps</button>`).join('')}</div>
-        ${hasAudio ? `<label style="display:flex;gap:8px;align-items:center;margin-bottom:16px"><input type="checkbox" data-a ${st.audio ? 'checked' : ''}> Share sound (all apps except Obsidian)</label>` : ''}
-        <div style="display:flex;gap:8px;justify-content:flex-end"><button data-x style="padding:8px 14px;border:0;border-radius:9px;background:#fff2;color:#fff;cursor:pointer">Cancel</button>
-        <button data-go style="padding:8px 18px;border:0;border-radius:9px;background:#f0aa28;color:#211;font-weight:700;cursor:pointer">Choose screen…</button></div></div>`;
+      d.innerHTML = `<div class="obs-pk-card">
+        <div class="obs-pk-title">Go live</div>
+        <div class="obs-pk-lab">Quality</div>
+        <div class="obs-pk-row">${PRESETS.map((p, i) => chip('p', i, st.p === i, p[0])).join('')}</div>
+        <div class="obs-pk-lab">Frame rate</div>
+        <div class="obs-pk-row">${[30, 60].map(f => chip('f', f, st.fps === f, f + ' fps')).join('')}</div>
+        ${hasAudio ? `<label class="obs-pk-audio"><input type="checkbox" data-a ${st.audio ? 'checked' : ''}> Share sound (all apps except Obsidian)</label>` : ''}
+        <div class="obs-pk-btns"><button data-x class="obs-pk-x">Cancel</button>
+        <button data-go class="obs-pk-go">Choose screen…</button></div></div>`;
     };
     d.onclick = e => {
       const t = e.target;
@@ -129,18 +187,18 @@ inPage(() => {
     document.getElementById('obs-hwfix')?.remove();
     const box = document.createElement('div');
     box.id = 'obs-hwfix';
-    box.style.cssText = 'position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:2147483002;max-width:560px;padding:14px 16px;border-radius:14px;background:rgba(28,22,18,.94);backdrop-filter:blur(14px);border:1px solid rgba(240,170,40,.55);color:#fff;font:13px/1.45 system-ui,sans-serif;box-shadow:0 12px 40px #0009';
+    box.className = 'obs-note-box obs-hwfix';
     const say = document.createElement('div');
     say.innerHTML = '<b>Screen share is using the processor.</b> Your graphics chip is not encoding video, most likely because its video driver is missing. Run this in a terminal, then restart Obsidian:';
     const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:8px';
+    row.className = 'obs-hw-row';
     const code = document.createElement('code');
     code.textContent = fix.cmd;
-    code.style.cssText = 'flex:1;user-select:all;padding:5px 8px;border-radius:6px;background:rgba(0,0,0,.4);font-size:12px;word-break:break-all';
-    const mk = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.style.cssText = 'padding:5px 11px;border:0;border-radius:6px;cursor:pointer;background:#d9963f;color:#1a1208;font-weight:700;font-size:12px'; return b; };
+    code.className = 'obs-hw-code';
+    const mk = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.className = 'obs-mini'; return b; };
     const copy = mk('Copy', e => { e.stopPropagation(); window.obsHw.copy(fix.cmd); copy.textContent = 'Copied'; setTimeout(() => (copy.textContent = 'Copy'), 1500); });
     const close = mk('Dismiss', () => box.remove());
-    close.style.background = '#fff3'; close.style.color = '#fff';
+    close.classList.add('quiet');
     row.append(code, copy, close);
     box.append(say, row);
     document.body.appendChild(box);
@@ -329,11 +387,11 @@ inPage(() => {
     document.getElementById('obs-help')?.remove();
     const d = document.createElement('div');
     d.id = 'obs-help';
-    d.style.cssText = 'position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:2147483002;max-width:520px;padding:14px 16px;border-radius:14px;background:rgba(40,30,10,.92);backdrop-filter:blur(14px);border:1px solid rgba(240,170,40,.6);color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 12px 40px #0009';
-    d.innerHTML = `<div style="font-weight:700;margin-bottom:4px">⚠️ ${title}</div><div style="opacity:.9">${text}</div>
-      <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">
-        <button data-a="close" style="padding:7px 12px;border-radius:9px;border:0;background:#fff2;color:#fff;cursor:pointer">Dismiss</button>
-        <button data-a="send" style="padding:7px 14px;border-radius:9px;border:0;background:#f0aa28;color:#211;font-weight:700;cursor:pointer">Send diagnostics</button></div>`;
+    d.className = 'obs-note-box obs-toast';
+    d.innerHTML = `<div class="obs-t-title">⚠️ ${title}</div><div class="obs-t-text">${text}</div>
+      <div class="obs-t-btns">
+        <button data-a="close" class="obs-mini quiet">Dismiss</button>
+        <button data-a="send" class="obs-mini">Send diagnostics</button></div>`;
     d.onclick = e => {
       const a = e.target.dataset && e.target.dataset.a;
       if (!a) return;
@@ -384,6 +442,48 @@ inPage(() => {
 // ---------------------------------------------------------------------------------------
 // Top frame only from here on.
 // ---------------------------------------------------------------------------------------
+// Call frame rescue. Electron sometimes skips this preload in the Element Call iframe when a
+// call starts (it only runs after a reload, which would drop the call). Then the frame has no
+// Go-live picker, share sound, follow-system-audio or call styling. The top frame watches for
+// such a frame and sets it up itself while it is still loading: it lends its bridge functions
+// and runs the same every-frame code in it (same origin, so this is allowed).
+const FRAME_KIT = KIT; KIT = null;
+if (isTop) {
+  webFrame.executeJavaScript('(' + ((kit, css) => {
+    const BRIDGES = ['obsShareAudio', 'obsPlugins', 'obsThemes', 'obsHw', 'obsHoliday'];
+    const setup = w => {
+      if (!w || w.__obsKit || typeof w.obsShareAudio === 'function') return true;
+      let href = '';
+      try { href = w.location.href; } catch { return true; }   // not same origin: leave it
+      if (!/element-call/.test(href)) return false;            // still about:blank, try again
+      w.__obsKit = true;
+      for (const k of BRIDGES) if (window[k]) w[k] = window[k];
+      w.obsWindow = { frameless: false, minimize() {}, maximize() {}, close() {} };
+      const style = () => {
+        const d = w.document;
+        let el = d.getElementById('obs-frame-style');
+        if (!el) { el = d.createElement('style'); el.id = 'obs-frame-style'; (d.head || d.documentElement).appendChild(el); }
+        el.textContent = css;
+        window.obsThemes('frame-css').then(c => { if (typeof c === 'string') el.textContent = css + c; }).catch(() => {});
+      };
+      if (w.document.readyState === 'loading') w.document.addEventListener('DOMContentLoaded', style, { once: true }); else style();
+      for (const code of kit) { try { w.eval(code); } catch (e) { console.warn('obs-kit: frame code failed', e && e.message); } }
+      console.warn('obs-kit: call frame set up by the top frame');
+      return true;
+    };
+    const watch = f => {
+      if (f.__obsWatch) return; f.__obsWatch = true;
+      const t0 = Date.now();
+      const tick = () => { let done = false; try { done = setup(f.contentWindow); } catch {} if (!done && Date.now() - t0 < 15000) setTimeout(tick, 5); };
+      tick();
+      f.addEventListener('load', () => { try { setup(f.contentWindow); } catch {} });
+    };
+    const scan = () => document.querySelectorAll('iframe').forEach(watch);
+    const start = () => { new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true }); scan(); };
+    if (document.documentElement) start(); else document.addEventListener('readystatechange', start, { once: true });
+  }).toString() + ')(' + JSON.stringify(FRAME_KIT) + ',' + JSON.stringify(FRAME_CSS) + ')');
+}
+
 if (isTop) {
 
 // Privacy defaults: on a fresh profile Cinny's own settings start private (seeded once, so
@@ -749,7 +849,7 @@ const obsUi = async (platform) => {
     const row = (title, desc, control) => `<div class="obs-row"><span class="grow"><b>${title}</b><br><span class="obs-sub" style="font-size:12px">${desc}</span></span>${control}</div>`;
     panel.innerHTML = `
       <h1>Obsidian Plugins</h1>
-      <p class="obs-sub">Extras Obsidian adds to Cinny. Changes apply right away.</p>
+      <p class="obs-sub">Obsidian extras. Changes apply right away.</p>
       <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;margin:10px 0 6px;border-radius:14px;background:color-mix(in srgb, $Primary.Main 14%, transparent)">
         <div style="flex:1"><div style="font-weight:700;font-size:15px">Something not working?</div>
           <div class="obs-sub" style="font-size:12.5px;margin:2px 0 0">Nothing is ever sent by itself. Only if you press this and then Send, after you have read every line, an anonymous report goes to the developer.</div></div>
@@ -893,4 +993,41 @@ webFrame.executeJavaScript('(' + (() => {
   const go = () => window.__obsStartUi && window.__obsStartUi();
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
 }).toString() + ')()');
+}
+
+// "Fill from 1Password" button under Cinny's login form (same as Ctrl+Shift+L).
+if (process.isMainFrame) {
+  let opOk = null;
+  const addOpButton = async () => {
+    if (!location.pathname.startsWith('/login')) return;
+    const pass = document.querySelector('input[name="passwordInput"]');
+    const form = pass && pass.closest('form');
+    if (!form || form.querySelector('#obs-op-btn')) return;
+    if (opOk === null) opOk = await ipcRenderer.invoke('obs-op-available');
+    if (!opOk || form.querySelector('#obs-op-btn')) return;
+    const b = document.createElement('button');
+    b.id = 'obs-op-btn';
+    b.type = 'button';
+    b.title = 'Fill your Matrix login from 1Password (Ctrl+Shift+L)';
+    b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><rect x="10.5" y="6" width="3" height="12" rx="1.5" fill="currentColor"/></svg><span>Fill from 1Password</span>';
+    b.className = 'obs-op-btn';
+    if (!document.getElementById('obs-op-style')) {
+      const st = document.createElement('style');
+      st.id = 'obs-op-style';
+      // Matches the Obsidian login card: glass button, ember outline only on hover/focus (glow follows --obs-glow).
+      st.textContent = `.obs-op-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 4px;
+        padding: 0 14px; border-radius: 12px; border: 1px solid rgba(232,226,218,.16); background: rgba(232,226,218,.06); color: #e8e2da;
+        font: inherit; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s; }
+        .obs-op-btn svg { color: #ff9a3c; }
+        .obs-op-btn:hover { background: rgb(255 154 60 / .10); border-color: rgb(255 154 60 / .55); }
+        .obs-op-btn:focus-visible { outline: 2px solid rgb(255 154 60 / .8); outline-offset: 2px; box-shadow: 0 0 calc(var(--obs-glow,1) * 10px) rgb(255 154 60 / calc(var(--obs-glow,1) * .25)); }`;
+      document.head.appendChild(st);
+    }
+    b.onclick = () => ipcRenderer.invoke('obs-op-fill');
+    form.appendChild(b);
+  };
+  window.addEventListener('DOMContentLoaded', () => {
+    new MutationObserver(() => { addOpButton(); }).observe(document.body, { childList: true, subtree: true });
+    addOpButton();
+  });
 }

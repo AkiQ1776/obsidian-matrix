@@ -5,9 +5,15 @@
 // but not the call coming back to them.
 // On Windows none of this runs: main.js asks Electron for native loopback audio instead.
 const { execFile, execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 
-const SINK = 'obsidian_share';
+// Tests: OBS_SHARE_SINK keeps a dummy off the installed app's virtual mic, and OBS_SHARE_ONLY
+// limits the share to one application.name so the PC's real sound never enters a test call.
+const SINK = process.env.OBS_SHARE_SINK || 'obsidian_share';
+const ONLY = process.env.OBS_SHARE_ONLY || '';
 const APP_NAME = 'Obsidian';   // PipeWire application.name of our own playback streams
+const NEEDS_PIPEWIRE = 'Stream sound needs PipeWire as the sound system (package: pipewire-pulse).';
 let moduleId = null, timer = null, ownName = APP_NAME;
 
 function supported() { return process.platform === 'linux'; }
@@ -25,7 +31,7 @@ function unloadStale() {
   try {
     const mods = execFileSync('pactl', ['list', 'modules', 'short'], { encoding: 'utf8', timeout: 5000 });
     for (const line of mods.split('\n')) {
-      if (line.includes(`sink_name=${SINK}`)) {
+      if (line.split(/\s+/).includes(`sink_name=${SINK}`)) {
         execFileSync('pactl', ['unload-module', line.split('\t')[0]], { timeout: 5000 });
       }
     }
@@ -47,7 +53,7 @@ async function sync() {
   const links = new Set(objs.filter(o => o.type === 'PipeWire:Interface:Link')
     .map(o => `${o.info.output_port_id}>${o.info.input_port_id}`));
   const target = nodes.find(n => n.info?.props?.['node.name'] === SINK);
-  if (!target) return;
+  if (!target) return false;
   const inputs = {};
   for (const p of ports) {
     if (p.info.direction === 'input' && p.info.props['node.id'] === target.id) {
@@ -55,7 +61,8 @@ async function sync() {
     }
   }
   const sources = new Set(nodes
-    .filter(n => n.info?.props?.['media.class'] === 'Stream/Output/Audio' && !isOwn(n.info.props))
+    .filter(n => n.info?.props?.['media.class'] === 'Stream/Output/Audio' && !isOwn(n.info.props)
+      && (!ONLY || n.info.props['application.name'] === ONLY))
     .map(n => n.id));
   for (const p of ports) {
     if (p.info.direction !== 'output' || !sources.has(p.info.props['node.id'])) continue;
@@ -67,18 +74,40 @@ async function sync() {
       }
     }
   }
+  return true;
+}
+
+// The programs this needs, and what distros call the package.
+const TOOLS = [['pactl', 'pulseaudio-utils (Arch: libpulse)'],
+  ['pw-dump', 'pipewire-bin (Fedora: pipewire-utils, openSUSE: pipewire-tools)'],
+  ['pw-link', 'pipewire-bin (Fedora: pipewire-utils, openSUSE: pipewire-tools)']];
+function missingTool() {
+  const dirs = (process.env.PATH || '').split(path.delimiter);
+  return TOOLS.find(([bin]) => !dirs.some(d => d && fs.existsSync(path.join(d, bin))));
 }
 
 async function start() {
   if (!supported()) return false;
   if (timer) return true;
+  const missing = missingTool();
+  if (missing) throw new Error(`${missing[0]} is not installed. Package: ${missing[1]}.`);
   unloadStale();
-  moduleId = (await run('pactl', ['load-module', 'module-null-sink',
-    'media.class=Audio/Source/Virtual', `sink_name=${SINK}`,
-    'channel_map=front-left,front-right',
-    'sink_properties=device.description=Obsidian-Share-Audio'])).trim();
-  await new Promise(r => setTimeout(r, 300));
-  await sync();
+  try {
+    moduleId = (await run('pactl', ['load-module', 'module-null-sink',
+      'media.class=Audio/Source/Virtual', `sink_name=${SINK}`,
+      'channel_map=front-left,front-right',
+      'sink_properties=device.description=Obsidian-Share-Audio'])).trim();
+  } catch (e) {   // plain PulseAudio refuses media.class
+    console.log('obsidian: share mic refused:', e.message);
+    throw new Error(NEEDS_PIPEWIRE);
+  }
+  // Systems that still play sound through PulseAudio never show the mic in PipeWire.
+  let ready = false;
+  for (let i = 0; i < 10 && !ready; i++) {
+    await new Promise(r => setTimeout(r, 300));
+    ready = await sync().catch(() => false);
+  }
+  if (!ready) { stop(); throw new Error(NEEDS_PIPEWIRE); }
   timer = setInterval(() => sync().catch(() => {}), 1000);
   return true;
 }

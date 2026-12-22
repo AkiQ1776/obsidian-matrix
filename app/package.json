@@ -1,7 +1,7 @@
 {
   "name": "obsidian-matrix",
   "productName": "Obsidian",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Obsidian: a Cinny-based Matrix client for Linux with proper screen-share audio",
   "license": "AGPL-3.0-only",
   "main": "main.js",
