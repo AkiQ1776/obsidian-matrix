@@ -88,7 +88,8 @@ const FRAME_CSS = `
   const go = () => {
     inject('');
     // Element Call (a sub-frame) gets its palette and the glow value from the main process.
-    ipcRenderer.invoke('obs-themes', 'frame-css').then(css => { if (typeof css === 'string') inject(css); }).catch(() => {});
+    // The top frame gets its themes from applyStyles; a copy here would go stale when switched.
+    if (window.top !== window) ipcRenderer.invoke('obs-themes', 'frame-css').then(css => { if (typeof css === 'string') inject(css); }).catch(() => {});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else go();
 }
@@ -128,8 +129,7 @@ inPage(() => {
     draw(); document.body.appendChild(d);
   });
   // Sender tuning: screen-share video gets the chosen bitrate and frame rate, and keeps
-  // resolution over frame rate for text and detail. Codec order: AV1, VP9, H264 (hardware
-  // ones are preferred by Chromium when present), VP8 last.
+  // resolution over frame rate for text and detail. The codec is H264 (scripts/tune-call.js).
   const RS = RTCRtpSender.prototype, origSet = RS.setParameters;
   RS.setParameters = function (p) {
     try {
@@ -144,20 +144,11 @@ inPage(() => {
     } catch {}
     return origSet.call(this, p);
   };
-  const origTr = RTCRtpTransceiver.prototype.setCodecPreferences;
-  RTCRtpTransceiver.prototype.setCodecPreferences = function (codecs) {
-    try {
-      if (window.__obsPreset && this.sender.track && this.sender.track.kind === 'video' && window.__obsShareTrack === this.sender.track.id) {
-        const rank = c => ({ 'video/av1': 0, 'video/vp9': 1, 'video/h264': 2, 'video/vp8': 3 }[c.mimeType.toLowerCase()] ?? 9);
-        codecs = [...codecs].sort((a, b) => rank(a) - rank(b));
-      }
-    } catch {}
-    return origTr.call(this, codecs);
-  };
 });
 
-// Lighter screen share: if no video codec can be encoded on the GPU, cap the share at 720p30
-// and (Linux) offer the command that installs the video driver.
+// Lighter screen share: once the share is running, look at the encoder really in use. If it is
+// the processor, cap the share at 720p30 and (Linux) offer the command that installs the driver.
+// (mediaCapabilities is no help: it calls H264 slow and AV1 fast where the opposite is true.)
 inPage(() => {
   window.obsLightShare = async stream => {
     try {
@@ -165,16 +156,23 @@ inPage(() => {
       if (!plug || plug.lightShare === false) return;
       const video = stream.getVideoTracks()[0];
       if (!video) return;
-      let hw = false;
-      for (const c of ['video/H264', 'video/VP9', 'video/AV1', 'video/VP8']) {
-        const r = await navigator.mediaCapabilities.encodingInfo({ type: 'webrtc',
-          video: { contentType: c, width: 1920, height: 1080, bitrate: 4000000, framerate: 30 } }).catch(() => null);
-        if (r && r.supported && r.powerEfficient) { hw = true; break; }
+      for (let i = 0; i < 8; i++) {
+        await new Promise(r => setTimeout(r, 2500));
+        if (video.readyState !== 'live') return;
+        for (const pc of window.__obsPcs || []) {
+          const sender = pc.connectionState === 'connected' && pc.getSenders().find(s => s.track && s.track.id === video.id);
+          if (!sender) continue;
+          const out = [];
+          (await sender.getStats()).forEach(r => { if (r.type === 'outbound-rtp' && r.encoderImplementation && r.framesEncoded > 10) out.push(r); });
+          if (!out.length) continue;
+          const hw = out.some(r => r.powerEfficientEncoder);
+          console.warn('obs-share: encoder', out[0].encoderImplementation, 'hardware', hw);
+          if (hw) return;
+          await video.applyConstraints({ width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 30 } });
+          window.obsHwHint && window.obsHwHint();
+          return;
+        }
       }
-      console.warn('obs-share: hardware encode', hw);
-      if (hw) return;
-      await video.applyConstraints({ width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 30 } });
-      window.obsHwHint && window.obsHwHint();
     } catch (e) { console.warn('obs-share: light share failed', e && e.message); }
   };
   // Card telling the user how to get hardware video (distro and GPU specific command).
@@ -222,12 +220,12 @@ inPage(platform => {
     if (platform !== 'linux') {
       const stream = await origDisplay.call(this, constraints);
       window.__obsShareTrack = stream.getVideoTracks()[0] && stream.getVideoTracks()[0].id;
-      await window.obsLightShare(stream);
+      window.obsLightShare(stream);
       return stream;
     }
     const stream = await origDisplay.call(this, { ...constraints, audio: false });
     window.__obsShareTrack = stream.getVideoTracks()[0] && stream.getVideoTracks()[0].id;
-    await window.obsLightShare(stream);
+    window.obsLightShare(stream);
     if (!constraints.audio) return stream;
     const started = await window.obsShareAudio(true);
     console.warn('obs-share: virtual mic started', started);
@@ -260,7 +258,7 @@ inPage(platform => {
 inPage(() => {
   let plug = null;
   const load = () => window.obsPlugins('get').then(p => { plug = p; }).catch(() => {});
-  load(); setInterval(load, 5000);
+  load(); new BroadcastChannel('obs-plugins').onmessage = load;
   const follow = () => !plug || plug.followDevice !== false;
   const realGUM = MediaDevices.prototype.getUserMedia;
   MediaDevices.prototype.getUserMedia = function (c) {
@@ -373,8 +371,8 @@ inPage(isTopFrame => {
   }, true);
 }, isTop);
 
-// Self-help (every frame): a camera or mic that will not start names the app holding it, and a
-// mic that sends only silence for 15 s gets a hint. The button sends diagnostics.
+// Self-help (every frame): a camera or mic that will not start names the app holding it.
+// The button sends diagnostics.
 inPage(() => {
   const md = navigator.mediaDevices;
   if (!md || md.__obsHelp) return;
@@ -415,28 +413,6 @@ inPage(() => {
       throw e;
     }
   };
-  let quiet = 0, lastEnergy = null;
-  const level = async () => {
-    for (const pc of (window.__obsPcs || [])) {
-      if (pc.connectionState !== 'connected') continue;
-      let src = null, out = 0;
-      (await pc.getStats()).forEach(r => {
-        if (r.type === 'media-source' && r.kind === 'audio') src = r;
-        if (r.type === 'outbound-rtp' && r.kind === 'audio') out += r.bytesSent || 0;
-      });
-      if (src && out) return src.totalAudioEnergy || 0;
-    }
-    return null;
-  };
-  setInterval(async () => {
-    const e = await level().catch(() => null);
-    if (e === null) { quiet = 0; lastEnergy = null; return; }
-    quiet = lastEnergy !== null && e - lastEnergy < 1e-7 ? quiet + 5 : 0;
-    lastEnergy = e;
-    if (quiet !== 15) return;
-    toast('silent-mic', 'Nobody can hear you',
-      'Your microphone has sent only silence for 15 seconds. Check the mute switch or key on your headset and the input device in the call settings.');
-  }, 5000);
 });
 
 // ---------------------------------------------------------------------------------------
@@ -505,8 +481,8 @@ try {
 //   previews: GET .../preview_url?url=...  -> x.com links are fetched as fixupx.com, Bluesky is hidden
 inPage(() => {
   let plug = null;
-  const load = () => window.obsPlugins('get').then(p => { plug = p; }).catch(() => {});
-  load(); setInterval(load, 4000);
+  const load = () => window.obsPlugins('get').then(p => { plug = p; localStorage.setItem('obs-compat-video', p.compatVideo ? '1' : ''); }).catch(() => {});
+  load();
   window.obsReloadPlugins = load;
   const X = /https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/(\w{1,15}\/status\/\d+[^\s<>)\]"']*)/gi;
   const BSKY = /(^|\.)(bsky\.app|bsky\.social)$/i;
@@ -644,7 +620,7 @@ inPage(() => {
   };
   const start = () => {
     document.head.appendChild(style);
-    load(); setInterval(load, 5000);
+    load(); new BroadcastChannel('obs-plugins').onmessage = load;
     document.addEventListener('mouseover', e => {
       if (!on) return;
       const el = e.target.closest && e.target.closest(MEDIA);
@@ -655,7 +631,7 @@ inPage(() => {
     }, true);
     document.addEventListener('scroll', place, true);
     let q = false;
-    new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; apply(); }); })
+    new MutationObserver(() => { if (q || !set.size) return; q = true; requestAnimationFrame(() => { q = false; apply(); }); })
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
   };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
@@ -789,6 +765,11 @@ const obsUi = async (platform) => {
         <span class="obs-sub" style="font-size:12px">Every church-year theme above, plus Halloween. When one starts, Obsidian can ask you, switch by itself, or leave your theme alone. Your own theme comes back when it ends.</span></span>
         <span class="obs-seg">${[['ask', 'Ask me'], ['auto', 'Switch'], ['off', 'Off']].map(([v, l]) =>
           `<button class="obs-btn ${state.holidayMode === v ? 'primary' : ''}" data-holiday="${v}">${l}</button>`).join('')}</span></div>
+      <h2>Effects</h2>
+      ${[['blur', 'Glass blur', 'Frosted blur behind panels, menus and the title bar. Uses the graphics chip all the time.'],
+         ['motion', 'Moving decorations', 'Flickering candles, falling snow and other movement. Keeps the PC busy while the window is open.']].map(([k, n, d]) =>
+        `<div class="obs-row"><span class="grow"><b>${n}</b><br><span class="obs-sub" style="font-size:12px">${d}</span></span>
+        <button class="obs-switch ${state[k] ? 'on' : ''}" data-effect="${k}" aria-label="${n}"></button></div>`).join('')}
       <h2>Wallpaper</h2>
       <div class="obs-row"><span class="grow">${state.wallpaper === 'builtin:golden-island.jpg' ? 'Golden island (built-in)' : state.wallpaper ? esc(state.wallpaper) : 'None'}
         <br><span class="obs-sub" style="font-size:12px">Shown behind the warm and see-through themes.</span></span>
@@ -816,6 +797,7 @@ const obsUi = async (platform) => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.theme) state = await window.obsThemes('toggle', { id: b.dataset.theme, on: !b.classList.contains('on') });
+      else if (b.dataset.effect) state = await window.obsThemes('effect', { key: b.dataset.effect, on: !b.classList.contains('on') }) || state;
       else if (b.dataset.holiday) state = await window.obsThemes('holiday-mode', b.dataset.holiday) || state;
       else if (b.dataset.act === 'titlebar') state = await window.obsThemes('titlebar', !b.classList.contains('on'));
       else if (b.dataset.act) { const r = await window.obsThemes(b.dataset.act); if (r) state = r; }
@@ -864,6 +846,7 @@ const obsUi = async (platform) => {
       ${row('Use the system mic and speakers', 'Calls switch to earbuds or a headset as soon as they connect, without rejoining. Turn off to use the device picked in the call.', sw('followDevice', 'Follow system audio'))}
       <h2>Screen share</h2>
       ${row('Lighter screen share', "When this PC can't encode video on its graphics chip, your share is capped at 720p and 30 fps so it doesn't max out the processor.", sw('lightShare', 'Lighter screen share'))}
+      ${row('Compatible call video', "Turn this on if a friend can't see your camera or stream. It uses more processor and starts with your next call.", sw('compatVideo', 'Compatible call video'))}
       <h2>Blur media</h2>
       ${row('Blur button on pictures and videos', 'Point at a picture or video in the timeline and click the eye to blur it. It stays blurred, even after a restart; click again to unblur.', sw('blurMedia', 'Blur media'))}
       <h2>Clean links</h2>
@@ -879,6 +862,7 @@ const obsUi = async (platform) => {
       plug[b.dataset.plug] = !plug[b.dataset.plug];
       plug = await window.obsPlugins('set', plug) || plug;
       window.obsReloadPlugins && window.obsReloadPlugins();
+      const bc = new BroadcastChannel('obs-plugins'); bc.postMessage(1); bc.close();   // every frame reloads its copy
       render(panel);
     };
   }

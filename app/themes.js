@@ -17,7 +17,7 @@ const WALL_CACHE = path.join(CONFIG_DIR, 'wallpaper-cache.jpg');
 const BUILTIN_WALL = 'builtin:golden-island.jpg';
 const OBSIDIAN = 'builtin:obsidian.css';
 const SKIN = 1; // bump to move every profile to the Obsidian look once more
-const DEFAULT_STATE = { enabled: [OBSIDIAN], wallpaper: '', hideTitleBar: process.platform !== 'win32', opacity: 0.96, skin: SKIN };
+const DEFAULT_STATE = { enabled: [OBSIDIAN], wallpaper: '', hideTitleBar: process.platform !== 'win32', opacity: 0.96, blur: false, motion: false, skin: SKIN };
 
 function loadState() {
   let s;
@@ -26,6 +26,7 @@ function loadState() {
   if (typeof s.wallpaper !== 'string') s.wallpaper = '';
   if (typeof s.hideTitleBar !== 'boolean') s.hideTitleBar = false;
   if (typeof s.opacity !== 'number') s.opacity = 0.8;
+  s.blur = s.blur === true; s.motion = s.motion === true;   // costly effects are opt-in
   // Existing profiles switch to the Obsidian theme once (the bundled
   // wallpaper goes, a wallpaper you picked yourself stays). After that your choices stick.
   if (s.skin !== SKIN) {
@@ -83,6 +84,8 @@ function list() {
     wallpaper: s.wallpaper ? path.basename(s.wallpaper) : '',
     hideTitleBar: s.hideTitleBar,
     opacity: s.opacity,
+    blur: s.blur,
+    motion: s.motion,
     // The window is built once, so a changed title bar setting needs a restart.
     titleBarNow: TITLEBAR_AT_START,
   };
@@ -127,6 +130,19 @@ function setOpacity(v) {
   const s = loadState();
   s.opacity = Math.min(1, Math.max(0.3, Number(v) || 0.8));
   saveState(s);
+}
+
+function setEffect(key, on) {
+  if (key !== 'blur' && key !== 'motion') return;
+  const s = loadState();
+  s[key] = !!on;
+  saveState(s);
+}
+
+// Switches off the effects that keep the graphics chip or processor busy, unless opted in.
+function liteCss(s) {
+  return (s.blur ? '' : 'html *, html *::before, html *::after { backdrop-filter: none !important; }\n')
+    + (s.motion ? '' : '#obs-decor .flame, #obs-decor .twinkle, #obs-decor .bob, html body::after { animation: none !important; }\n');
 }
 
 function setWallpaper(file) {
@@ -227,22 +243,23 @@ function saveDecor(next) {
 function frameCss() {
   let glow = 1;
   try { const m = /--obs-glow:\s*([\d.]+)/.exec(fs.readFileSync(path.join(BUILTIN_DIR, 'obsidian.css'), 'utf8')); if (m) glow = Number(m[1]); } catch {}
-  return `:root { --obs-glow: ${glow}; }\n` + (loadState().enabled.includes(OBSIDIAN) ? readBase('call') : '');
+  return `:root { --obs-glow: ${glow}; }\n` + (loadState().enabled.includes(OBSIDIAN) ? readBase('call') : '') + liteCss(loadState());
 }
 
 function stylesheets() {
   const s = loadState();
   const byId = new Map(all().map(t => [t.id, t]));
   const enabled = s.enabled.map(id => byId.get(id)).filter(Boolean);
-  if (!enabled.length) return [];
+  if (!enabled.length) return [liteCss(s)];
   const out = [`:root { --obs-opacity: ${s.opacity}; }`, readBase('sleek')];
   const url = wallpaperUrl();
   if (url) out.push(`:root { --obs-wallpaper: url("${url}"); }`);
   for (const t of enabled) {
     try { out.push((t.base ? readBase(t.base) + '\n' : '') + tokens(fs.readFileSync(t.file, 'utf8'))); } catch {}
   }
+  out.push(liteCss(s));
   return out;
 }
 
 module.exports = { frameCss, enabledList, setEnabledList, exists, CONFIG_DIR, USER_DIR, list, setEnabled, setWallpaper, stylesheets,
-                   hideTitleBar, setHideTitleBar, setOpacity, iconColors, decorTheme, decorState, saveDecor, setWebDir, colorVars, COLOR_KEYS };
+                   hideTitleBar, setHideTitleBar, setOpacity, setEffect, iconColors, decorTheme, decorState, saveDecor, setWebDir, colorVars, COLOR_KEYS };

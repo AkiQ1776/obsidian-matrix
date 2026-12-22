@@ -11,6 +11,7 @@ const DEFAULTS = {
   hidePresence: true,   // sync as offline: nobody sees when you are online
   followDevice: true,   // use the system default mic/speakers instead of a fixed device
   lightShare: true,     // cap the screen share at 720p30 when the GPU can't encode video
+  compatVideo: false,   // send call video as VP8, for friends whose app can't play H264
   blurMedia: true,      // eye button on pictures and videos
   cleanLinks: true,     // strip tracking parameters from links you send
   xLinks: true,         // send X/Twitter links as fixupx.com so the preview works

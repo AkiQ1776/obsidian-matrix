@@ -27,6 +27,8 @@ const QUICK_CSS = path.join(CONFIG_DIR, 'quickCss.css');
 const ALLOWED_PERMISSIONS = new Set(['notifications', 'media', 'display-capture', 'clipboard-sanitized-write',
   'clipboard-read', 'fullscreen', 'speaker-selection', 'mediaKeySystem']);
 
+// The tray sends its icon uncompressed in many sizes: a 512 px one costs about 55 MB of memory.
+const trayImage = p => nativeImage.createFromPath(p).resize({ width: 64, height: 64, quality: 'best' });
 app.setName(NAME);
 app.setPath('userData', CONFIG_DIR);
 if (IS_LINUX) app.setDesktopName('obsidian-matrix.desktop');
@@ -42,12 +44,12 @@ app.commandLine.appendSwitch('disable-client-side-phishing-detection');
 app.commandLine.appendSwitch('disable-sync');
 app.commandLine.appendSwitch('no-pings');
 app.commandLine.appendSwitch('no-default-browser-check');
-app.commandLine.appendSwitch('disable-features', 'OptimizationHints,OptimizationGuideModelDownloading,Translate,MediaRouter,AutofillServerCommunication,SafeBrowsing,CertificateTransparencyComponentUpdater,InterestFeedContentSuggestions');
+app.commandLine.appendSwitch('disable-features', 'AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,OptimizationHints,OptimizationGuideModelDownloading,Translate,MediaRouter,AutofillServerCommunication,SafeBrowsing,CertificateTransparencyComponentUpdater,InterestFeedContentSuggestions');
 app.commandLine.appendSwitch('force-fieldtrials', '*');
 if (IS_LINUX) {
-  // Hardware video decoding/encoding (VA-API) and PipeWire capture, so streams don't max out the CPU.
-  app.commandLine.appendSwitch('enable-features', ['WebRTCPipeWireCapturer', 'AcceleratedVideoDecodeLinuxGL',
-    'AcceleratedVideoDecodeLinuxZeroCopyGL', 'AcceleratedVideoEncoder', 'VaapiVideoDecoder', 'VaapiVideoEncoder',
+  // Hardware video encoding (VA-API) and PipeWire capture, so streams don't max out the CPU.
+  // Hardware decoding stays off: on AMD it dropped every frame of H264 calls (black video).
+  app.commandLine.appendSwitch('enable-features', ['WebRTCPipeWireCapturer', 'AcceleratedVideoEncoder', 'VaapiVideoEncoder',
     'VaapiOnNvidiaGPUs', 'VaapiIgnoreDriverChecks'].join(','));
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
   app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
@@ -141,7 +143,7 @@ async function refreshIcon() {
   if (next === ICON) return;
   ICON = next;
   if (win) win.setIcon(nativeImage.createFromPath(ICON));
-  if (tray) tray.setImage(nativeImage.createFromPath(await badgeIcon(unread)));
+  if (tray) tray.setImage(trayImage(await badgeIcon(unread)));
 }
 
 // Styles: the enabled themes (in the order they were switched on), then Quick CSS on top.
@@ -192,6 +194,7 @@ async function themeAction(action, arg) {
     }
     // Saved only: the page already shows the new value live while the slider moves.
     case 'opacity': themes.setOpacity(arg); return themes.list();
+    case 'effect': themes.setEffect(String(arg.key), !!arg.on); await applyStyles(); return { ...themes.list(), holidayMode: holidays.mode() };
     case 'no-wallpaper': themes.setWallpaper(''); await applyStyles(); return themes.list();
     case 'decor': return { id: themes.decorTheme(), info: holidays.decorInfo(), state: themes.decorState() };
     case 'decor-save': return themes.saveDecor(arg);
@@ -325,7 +328,7 @@ function createWindow() {
     const n = unreadFromTitle(title);
     if (n !== unread) {
       unread = n;
-      badgeIcon(n).then(p => { if (unread === n && tray) tray.setImage(nativeImage.createFromPath(p)); });
+      badgeIcon(n).then(p => { if (unread === n && tray) tray.setImage(trayImage(p)); });
       if (tray) tray.setToolTip(n === 0 ? NAME : n < 0 ? `${NAME}: unread` : `${NAME}: ${n} unread`);
     }
   });
@@ -344,7 +347,7 @@ function createWindow() {
 }
 
 function createTray() {
-  tray = new Tray(ICON);
+  tray = new Tray(trayImage(ICON));
   tray.setToolTip(NAME);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: `Open ${NAME}`, click: show },

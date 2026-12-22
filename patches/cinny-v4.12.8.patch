@@ -392,6 +392,104 @@ index 9f17342..e5d7f30 100644
      });
    };
  
+diff --git a/src/app/pages/client/AutoDiscovery.tsx b/src/app/pages/client/AutoDiscovery.tsx
+index 7642347..98bf704 100644
+--- a/src/app/pages/client/AutoDiscovery.tsx
++++ b/src/app/pages/client/AutoDiscovery.tsx
+@@ -1,23 +1,84 @@
+-import React, { ReactNode, useCallback, useMemo } from 'react';
++import React, { ReactNode, useEffect, useMemo, useState } from 'react';
+ import { AutoDiscoveryInfoProvider } from '../../hooks/useAutoDiscoveryInfo';
+-import { AsyncStatus, useAsyncCallbackValue } from '../../hooks/useAsyncCallback';
+ import { autoDiscovery, AutoDiscoveryInfo } from '../../cs-api';
+ import { getMxIdServer } from '../../utils/matrix';
+ 
++const RETRY_MS = [2000, 5000, 15000, 60000];
++const REQUEST_TIMEOUT_MS = 10000;
++
++// Last answer that worked, per server. The call page reads it too (scripts/tune-call.js).
++const storeKey = (server: string) => `obs-discovery:${server}`;
++
++const loadSaved = (server: string): AutoDiscoveryInfo | undefined => {
++  try {
++    const saved = JSON.parse(localStorage.getItem(storeKey(server)) ?? 'null');
++    return saved?.['m.homeserver'] ? saved : undefined;
++  } catch {
++    return undefined;
++  }
++};
++
+ type AutoDiscoveryProps = {
+   userId: string;
+   baseUrl: string;
+   children: ReactNode;
+ };
+ export function AutoDiscovery({ userId, baseUrl, children }: AutoDiscoveryProps) {
+-  const [state] = useAsyncCallbackValue(
+-    useCallback(async () => {
+-      const server = getMxIdServer(userId);
+-      return autoDiscovery(fetch, server ?? userId);
+-    }, [userId])
+-  );
++  const server = getMxIdServer(userId) ?? userId;
++  const [info, setInfo] = useState<AutoDiscoveryInfo | undefined>(() => loadSaved(server));
++
++  // autoDiscovery() reports a network failure as "no info", which would hide calls until a
++  // restart. Keep asking until the server really answers.
++  useEffect(() => {
++    let stopped = false;
++    let running = false;
++    let done = false;
++    let failures = 0;
++    let timer: number | undefined;
++
++    const lookup = async () => {
++      if (stopped || running || done) return;
++      running = true;
++      window.clearTimeout(timer);
++      let status = 0;
++      const request: typeof fetch = async (input, init) => {
++        const response = await fetch(input, {
++          ...init,
++          cache: failures > 0 ? 'no-store' : 'default',
++          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
++        });
++        status = response.status;
++        return response;
++      };
++      const [err, found] = await autoDiscovery(request, server);
++      running = false;
++      if (stopped) return;
++
++      if (found && status === 200) {
++        done = true;
++        localStorage.setItem(storeKey(server), JSON.stringify(found));
++        setInfo(found);
++        return;
++      }
++      if (status === 404) {
++        done = true;
++        localStorage.removeItem(storeKey(server));
++        setInfo(undefined);
++        return;
++      }
++      console.warn('obsidian: server info lookup failed, retrying', status, err?.action ?? '');
++      timer = window.setTimeout(lookup, RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]);
++      failures += 1;
++    };
+ 
+-  const [, info] = state.status === AsyncStatus.Success ? state.data : [];
++    lookup();
++    window.addEventListener('online', lookup);
++    return () => {
++      stopped = true;
++      window.clearTimeout(timer);
++      window.removeEventListener('online', lookup);
++    };
++  }, [server]);
+ 
+   const fallback: AutoDiscoveryInfo = useMemo(
+     () => ({
 diff --git a/src/app/pages/client/ClientNonUIFeatures.tsx b/src/app/pages/client/ClientNonUIFeatures.tsx
 index ce952bf..1c904a2 100644
 --- a/src/app/pages/client/ClientNonUIFeatures.tsx

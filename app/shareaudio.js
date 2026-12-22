@@ -4,7 +4,7 @@
 // The page sends that mic as the stream's audio, so viewers hear your games and music
 // but not the call coming back to them.
 // On Windows none of this runs: main.js asks Electron for native loopback audio instead.
-const { execFile, execFileSync } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -14,7 +14,7 @@ const SINK = process.env.OBS_SHARE_SINK || 'obsidian_share';
 const ONLY = process.env.OBS_SHARE_ONLY || '';
 const APP_NAME = 'Obsidian';   // PipeWire application.name of our own playback streams
 const NEEDS_PIPEWIRE = 'Stream sound needs PipeWire as the sound system (package: pipewire-pulse).';
-let moduleId = null, timer = null, ownName = APP_NAME;
+let moduleId = null, watcher = null, live = false, ownName = APP_NAME;
 
 function supported() { return process.platform === 'linux'; }
 function setOwnName(n) { ownName = n || APP_NAME; }
@@ -86,9 +86,32 @@ function missingTool() {
   return TOOLS.find(([bin]) => !dirs.some(d => d && fs.existsSync(path.join(d, bin))));
 }
 
+// Sleeps until the sound server reports a new playback stream, then links it. The second pass
+// catches streams whose ports show up late.
+function watch() {
+  let soon = null, late = null, tail = '';
+  const link = () => { if (live) sync().catch(() => {}); };
+  const p = watcher = spawn('pactl', ['subscribe'], { env: { ...process.env, LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'] });
+  p.stdout.on('data', d => {
+    const lines = (tail + d).split('\n');
+    tail = lines.pop();
+    if (!lines.some(l => /'new' on sink-input/.test(l))) return;
+    clearTimeout(soon); clearTimeout(late);
+    soon = setTimeout(link, 150); late = setTimeout(link, 1500);
+  });
+  let ended = false;
+  const again = () => {   // sound server restarted: listen again
+    if (ended) return;
+    ended = true;
+    clearTimeout(soon); clearTimeout(late);
+    if (live && watcher === p) setTimeout(() => { if (live && watcher === p) { watch(); link(); } }, 2000);
+  };
+  p.on('error', again); p.on('exit', again);
+}
+
 async function start() {
   if (!supported()) return false;
-  if (timer) return true;
+  if (live) return true;
   const missing = missingTool();
   if (missing) throw new Error(`${missing[0]} is not installed. Package: ${missing[1]}.`);
   unloadStale();
@@ -108,13 +131,15 @@ async function start() {
     ready = await sync().catch(() => false);
   }
   if (!ready) { stop(); throw new Error(NEEDS_PIPEWIRE); }
-  timer = setInterval(() => sync().catch(() => {}), 1000);
+  live = true;
+  watch();
+  sync().catch(() => {});   // anything that started while the listener was starting
   return true;
 }
 
 function stop() {
-  clearInterval(timer);
-  timer = null;
+  live = false;
+  if (watcher) { watcher.kill(); watcher = null; }
   if (moduleId) {
     try { execFileSync('pactl', ['unload-module', moduleId], { timeout: 5000 }); } catch {}
     moduleId = null;

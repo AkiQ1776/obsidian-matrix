@@ -271,6 +271,8 @@
     if (changed || !host || !host.isConnected) mount();
   }
   window.obsDecorRefresh = refresh;
-  const go = () => { refresh(); setInterval(refresh, 60000); };
+  // The date only matters at midnight; coming back to the window catches up after sleep.
+  const nextDay = () => { const n = new Date(); setTimeout(() => { refresh(); nextDay(); }, new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 5) - n); };
+  const go = () => { refresh(); nextDay(); document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); };
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
 })();

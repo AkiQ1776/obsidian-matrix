@@ -13,6 +13,7 @@ cd "$ROOT/cinny"
 npm run build
 rm -rf "$ROOT/app/web.new"
 cp -r dist "$ROOT/app/web.new"
+node "$ROOT/scripts/tune-call.js" "$ROOT/app/web.new"
 rm -rf "$ROOT/app/web"
 mv "$ROOT/app/web.new" "$ROOT/app/web"
 for f in "$ROOT"/app/*.js; do node --check "$f"; done

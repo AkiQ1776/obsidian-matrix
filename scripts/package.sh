@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Makes the Linux x64 downloads in release/: Arch package, .deb and AppImage, each with
-# official Electron inside. Usage: scripts/build.sh && scripts/package.sh
+# Makes the Linux x64 downloads in release/: .deb and AppImage with official Electron inside,
+# and an Arch package that uses Arch's own electron44 package. Usage: scripts/build.sh && scripts/package.sh
 # Needs: curl unzip bsdtar ar xz zstd
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -36,7 +36,10 @@ A="$WORK/app"; mkdir -p "$A/scripts" "$A/electron"
 cp "$ROOT/scripts/obsidian-matrix" "$A/scripts/"
 cp -r "$ROOT/app/web" "$A/app/"
 find "$A/app/web" -name '*.map' -delete
+find "$A/app/web" -name 'Twemoji*.ttf' -delete   # fallback for browsers without woff2
 unzip -q "$CACHE/$zip" -d "$A/electron"
+find "$A/electron/locales" -name '*.pak' ! -name en-US.pak -delete   # main.js always runs in en-US
+gzip -9n "$A/electron/LICENSES.chromium.html"
 chmod -R u=rwX,go=rX "$A"; chmod 755 "$A/scripts/obsidian-matrix"
 
 # Installed layout, shared by the .deb and the Arch package
@@ -68,10 +71,12 @@ Description: $DESC
 E
 echo 2.0 > "$D/debian-binary"
 tar -C "$D/c" --owner=0 --group=0 --numeric-owner -cJf "$D/control.tar.xz" ./control
-tar -C "$P" --owner=0 --group=0 --numeric-owner -c . | xz -T0 > "$D/data.tar.xz"
+tar -C "$P" --owner=0 --group=0 --numeric-owner -c . | xz -9e > "$D/data.tar.xz"
 (cd "$D" && ar rc "$OUT/obsidian-matrix_${DEBVER/\~/-}_amd64.deb" debian-binary control.tar.xz data.tar.xz)
 
 # Arch package. Written by hand: makepkg would record this PC's package list and paths.
+rm -r "$P/opt/obsidian-matrix/electron"
+KB="$(du -sk "$P" | cut -f1)"
 cat > "$P/.PKGINFO" <<E
 pkgname = obsidian-matrix
 pkgbase = obsidian-matrix
@@ -84,10 +89,7 @@ packager = $WHO
 size = $((KB * 1024))
 arch = x86_64
 license = AGPL-3.0-only
-depend = gtk3
-depend = nss
-depend = alsa-lib
-depend = mesa
+depend = electron44
 depend = ttf-font
 optdepend = libpulse: sound in screen shares
 optdepend = pipewire: sound in screen shares
@@ -97,12 +99,12 @@ chmod 644 "$P/.PKGINFO"
 (cd "$P"
  own="--uid 0 --gid 0 --uname root --gname root"
  bsdtar -czf .MTREE $own --format=mtree --options='!all,use-set,type,uid,gid,mode,time,size,sha256,link' .PKGINFO opt usr
- bsdtar -cf - $own .MTREE .PKGINFO opt usr | zstd -q -T0 -15 -o "$OUT/obsidian-matrix-$ARCHVER-x86_64.pkg.tar.zst")
+ bsdtar -cf - $own .MTREE .PKGINFO opt usr | zstd -q --ultra -22 -o "$OUT/obsidian-matrix-$ARCHVER-x86_64.pkg.tar.zst")
 
 # AppImage
 cp "$P/usr/share/applications/obsidian-matrix.desktop" "$A/"
 cp "$ROOT/app/icon.png" "$A/obsidian-matrix.png"
 printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/scripts/obsidian-matrix" "$@"\n' > "$A/AppRun"; chmod 755 "$A/AppRun"
-ARCH=x86_64 "$tool" --appimage-extract-and-run --no-appstream "$A" "$OUT/Obsidian-Matrix-$VERSION-x86_64.AppImage" > "$WORK/ai.log" 2>&1 || { tail -20 "$WORK/ai.log"; exit 1; }
+ARCH=x86_64 "$tool" --appimage-extract-and-run --no-appstream --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 --mksquashfs-opt -b --mksquashfs-opt 1M "$A" "$OUT/Obsidian-Matrix-$VERSION-x86_64.AppImage" > "$WORK/ai.log" 2>&1 || { tail -20 "$WORK/ai.log"; exit 1; }
 
 (cd "$OUT" && sha256sum *.deb *.zst *.AppImage | tee SHA256SUMS)
