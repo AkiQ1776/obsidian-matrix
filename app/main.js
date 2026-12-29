@@ -11,6 +11,7 @@ const opfill = require('./opfill');
 const shareaudio = require('./shareaudio');
 const themes = require('./themes');
 const plugins = require('./plugins');
+const accounts = require('./accounts');
 const holidays = require('./holidays');
 const diag = require('./diag');
 const { DRAW } = require('./icondraw');
@@ -265,13 +266,60 @@ function setupSession(ses) {
   });
 }
 
-function createWindow() {
-  const ses = session.fromPartition('persist:obsidian');
-  serve(ses);
-  setupSession(ses);
-  win = new BrowserWindow({
-    width: 1280, height: 820, title: NAME, icon: ICON, autoHideMenuBar: true,
-    backgroundColor: '#1a1a1a',
+// Accounts: one is open at a time. Switching opens a window on the other account's own storage
+// and closes the old one, so nobody has to log out.
+const readySessions = new WeakSet();
+// A crashed page never answers, so don't wait for it forever.
+const ask = (w, js) => Promise.race([w.webContents.executeJavaScript(js), new Promise(r => setTimeout(r, 2000, null))]).catch(() => null);
+
+// Who is signed in: a Matrix name, '' when signed out, null when the page can't tell right now.
+async function readUser(w) {
+  if (w.isDestroyed() || !w.webContents.getURL().startsWith(HOME)) return null;
+  const u = await ask(w, "localStorage.getItem('cinny_access_token') ? localStorage.getItem('cinny_user_id') || '?' : ''");
+  return typeof u === 'string' && u !== '?' ? u : null;
+}
+
+async function noteUser(w) {
+  const id = w.obsAccount, user = await readUser(w);
+  if (user !== null && accounts.setUser(id, user)) updateTrayMenu();
+  return user;
+}
+
+let switching = false;
+async function switchAccount(id) {
+  if (switching || !win || (id !== null && (!accounts.has(id) || id === accounts.active()))) return;
+  switching = true;
+  try {
+    const old = win, oldId = old.obsAccount;
+    const user = await noteUser(old);
+    const inCall = await ask(old, `!!document.querySelector('iframe[title="Call Embed"]')`);
+    if (inCall) {
+      const r = await dialog.showMessageBox(old, { type: 'question', title: NAME, message: 'Leave the call?',
+        detail: 'Switching accounts ends the call you are in.', buttons: ['Leave and switch', 'Stay'], defaultId: 1, cancelId: 1, noLink: true });
+      if (r.response !== 0) return;
+    }
+    accounts.setActive(id === null ? accounts.add() : id);
+    if (user === '') accounts.drop(oldId);   // signed out for certain: nothing to come back to
+    const max = old.isMaximized(), bounds = old.getNormalBounds();
+    shareaudio.stop();
+    cssKeys = [];
+    unread = 0;
+    createWindow(bounds);
+    if (max) win.maximize();
+    old.destroy();
+    if (tray) { tray.setImage(trayImage(ICON)); tray.setToolTip(NAME); }
+    updateTrayMenu();
+    show();
+  } finally { switching = false; }
+}
+
+function createWindow(bounds) {
+  const account = accounts.active();
+  const ses = session.fromPartition(accounts.partition(account));
+  if (!readySessions.has(ses)) { readySessions.add(ses); serve(ses); setupSession(ses); }
+  const w = win = new BrowserWindow({
+    width: 1280, height: 820, ...bounds, title: NAME, icon: ICON, autoHideMenuBar: true,
+    backgroundColor: '#000000',
     // "Hide title bar" (Linux): no KDE title bar; Obsidian draws a slim auto-hiding one in the page.
     frame: IS_WIN ? true : !themes.hideTitleBar(),
     webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -279,6 +327,7 @@ function createWindow() {
                       nodeIntegrationInSubFrames: true,
                       preload: path.join(__dirname, 'preload.js'), spellcheck: false },
   });
+  w.obsAccount = account;
   win.setMenuBarVisibility(false);
   // Hide local network addresses from calls (only the public-facing address is offered).
   win.webContents.setWebRTCIPHandlingPolicy('default_public_interface_only');
@@ -288,7 +337,7 @@ function createWindow() {
     if (!isMain || code === -3) return; // -3 = aborted by a normal navigation
     const wait = Math.min(30, 2 ** retries++) * 1000;
     console.log(`obsidian: load failed (${desc}), retrying in ${wait / 1000}s`);
-    setTimeout(() => { if (!win.isDestroyed()) win.loadURL(HOME); }, wait);
+    setTimeout(() => { if (!w.isDestroyed()) w.loadURL(HOME); }, wait);
   });
   win.webContents.on('did-finish-load', () => { retries = 0; });
   win.loadURL(HOME);
@@ -299,6 +348,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   wc.on('dom-ready', applyStyles);
+  wc.on('dom-ready', () => noteUser(w));
   // The church-year symbols (decor.js) run in the page.
   const DECOR_JS = fs.readFileSync(path.join(__dirname, 'decor.js'), 'utf8');
   wc.on('dom-ready', () => {
@@ -322,7 +372,7 @@ function createWindow() {
       if (!autofilled && opfill.available()) { autofilled = true; setTimeout(fillLogin, 1500); }
     } else autofilled = false;
   };
-  wc.on('did-navigate-in-page', (e, url) => onPage(url));
+  wc.on('did-navigate-in-page', (e, url) => { onPage(url); noteUser(w); });
   wc.on('did-navigate', (e, url) => onPage(url));
   wc.on('page-title-updated', (e, title) => {
     const n = unreadFromTitle(title);
@@ -343,21 +393,32 @@ function createWindow() {
     else if (input.control && k === '0') { e.preventDefault(); wc.setZoomLevel(0); }
   });
   // Close to tray when there is one; without OBS_NO_TRAY the window just hides.
-  win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
+  w.on('close', e => { if (!quitting) { e.preventDefault(); w.hide(); } });
 }
 
 function createTray() {
   tray = new Tray(trayImage(ICON));
   tray.setToolTip(NAME);
+  updateTrayMenu();
+  tray.on('click', show);
+}
+
+function updateTrayMenu() {
+  if (!tray) return;
+  const a = accounts.get();
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: `Open ${NAME}`, click: show },
     ...(opfill.available() ? [{ label: 'Fill login from 1Password', click: () => { show(); fillLogin(); } }] : []),
+    { label: 'Accounts', submenu: [
+      ...a.list.map(x => ({ label: x.user || 'Not signed in', type: 'radio', checked: x.id === a.active, click: () => switchAccount(x.id) })),
+      { type: 'separator' },
+      { label: 'Add account…', click: () => switchAccount(null) },
+    ] },
     { label: 'Edit Quick CSS', click: () => shell.openPath(QUICK_CSS) },
     { label: 'Reload', click: () => win.webContents.reload() },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
-  tray.on('click', show);
 }
 
 // Error pop-ups: the main answer is sending a diagnostics report, after showing it.
@@ -420,6 +481,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('before-quit', () => { quitting = true; });
   app.on('render-process-gone', (e, wc, d) => {
+    if (!win || wc !== win.webContents) return;   // the old window after an account switch
     diag.note('crash', `page process ${d.reason} (exit ${d.exitCode})`);
     if (d.reason !== 'clean-exit' && !quitting) offerDiag('The Obsidian page crashed', `It stopped (${d.reason}). Obsidian will reload it.`).then(() => { if (win && !win.isDestroyed()) win.reload(); });
   });
@@ -450,6 +512,10 @@ if (!app.requestSingleInstanceLock()) {
       return false;
     });
   });
+  ipcMain.handle('obs-share-apps', (e, arg) => {
+    if (!mine(e)) return [];
+    return (arg ? shareaudio.setApp(arg) : shareaudio.apps()).catch(err => { console.log('obsidian: share apps failed:', err.message); return []; });
+  });
   ipcMain.handle('obs-themes', (e, action, arg) => {
     if (!mine(e)) return null;
     return themeAction(action, arg).catch(err => { console.log('obsidian: theme action failed:', err.message); return null; });
@@ -467,6 +533,13 @@ if (!app.requestSingleInstanceLock()) {
       if (action === 'diag-offer') return offerDiag(String(arg && arg.title || 'Problem'), String(arg && arg.detail || ''), true);
     } catch (err) { console.log('obsidian: plugin action failed:', err.message); }
     return null;
+  });
+  ipcMain.handle('obs-accounts', async (e, action, arg) => {
+    if (!mine(e)) return null;
+    if (action === 'switch') { switchAccount(String(arg)); return null; }
+    if (action === 'add') { switchAccount(null); return null; }
+    await noteUser(win);
+    return accounts.get();
   });
   ipcMain.on('obs-window', (e, action) => {
     if (!mine(e)) { e.returnValue = null; return; }

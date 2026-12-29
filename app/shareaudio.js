@@ -2,14 +2,16 @@
 // While a share with audio is live, this creates a virtual PipeWire microphone,
 // "Obsidian Share Audio", and links every app's playback into it except Obsidian's.
 // The page sends that mic as the stream's audio, so viewers hear your games and music
-// but not the call coming back to them.
+// but not the call coming back to them. Every app is shared unless it was switched off in the
+// Go live window or on the Obsidian Plugins page (kept in share-apps.json).
 // On Windows none of this runs: main.js asks Electron for native loopback audio instead.
 const { execFile, execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { CONFIG_DIR } = require('./paths');
 
 // Tests: OBS_SHARE_SINK keeps a dummy off the installed app's virtual mic, and OBS_SHARE_ONLY
-// limits the share to one application.name so the PC's real sound never enters a test call.
+// limits the share to apps whose name starts with it, so the PC's real sound never enters a test call.
 const SINK = process.env.OBS_SHARE_SINK || 'obsidian_share';
 const ONLY = process.env.OBS_SHARE_ONLY || '';
 const APP_NAME = 'Obsidian';   // PipeWire application.name of our own playback streams
@@ -45,13 +47,64 @@ function isOwn(props) {
     || props['node.name'] === SINK;
 }
 
-// Link any new playback stream into the virtual mic (left to left, right to right).
-async function sync() {
+// Apps switched off for the share: { key: shown name }. Anything not listed is shared.
+const OFF_FILE = path.join(CONFIG_DIR, 'share-apps.json');
+let off = null;
+function offApps() {
+  if (off) return off;
+  off = new Map();
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(OFF_FILE, 'utf8')).off)) off.set(k, String(v));
+  } catch {}
+  return off;
+}
+
+// "PipeWire ALSA [game.exe]" -> "game.exe". The key ignores upper and lower case.
+function appOf(props) {
+  const raw = String(props['application.name'] || props['media.name'] || props['node.name'] || 'Unknown app');
+  const name = (/^PipeWire ALSA \[(.+)\]$/.exec(raw) || [null, raw])[1].trim().slice(0, 80);
+  return { key: name.toLowerCase(), name: name.charAt(0).toUpperCase() + name.slice(1) };
+}
+
+const isPlayback = n => n.info?.props?.['media.class'] === 'Stream/Output/Audio' && !isOwn(n.info.props)
+  && (!ONLY || String(n.info.props['application.name'] || '').startsWith(ONLY));
+
+// Apps playing now, plus the ones switched off earlier: [{ key, name, on, playing }].
+async function apps() {
+  if (!supported() || missingTool()) return [];
+  const found = new Map();
+  for (const o of JSON.parse(await run('pw-dump', []))) {
+    if (o.type !== 'PipeWire:Interface:Node' || !isPlayback(o)) continue;
+    const a = appOf(o.info.props);
+    found.set(a.key, { ...a, on: !offApps().has(a.key), playing: true });
+  }
+  for (const [key, name] of offApps()) if (!found.has(key)) found.set(key, { key, name, on: false, playing: false });
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function setApp(arg) {
+  const key = String((arg && arg.key) || '').slice(0, 80);
+  if (key) {
+    if (arg.on) offApps().delete(key); else offApps().set(key, String(arg.name || key).slice(0, 80));
+    fs.mkdirSync(CONFIG_DIR, { recursive: true });
+    fs.writeFileSync(OFF_FILE, JSON.stringify({ off: Object.fromEntries(offApps()) }, null, 2) + '\n');
+    if (live) await sync();
+  }
+  return apps();
+}
+
+// One pass at a time, so an older pass can't link an app that was just switched off.
+let queue = Promise.resolve();
+function sync() { return (queue = queue.catch(() => {}).then(syncNow)); }
+
+// Link every shared playback stream into the virtual mic (left to left, right to right) and
+// unlink the ones that were switched off.
+async function syncNow() {
   const objs = JSON.parse(await run('pw-dump', []));
   const nodes = objs.filter(o => o.type === 'PipeWire:Interface:Node');
   const ports = objs.filter(o => o.type === 'PipeWire:Interface:Port');
   const links = new Set(objs.filter(o => o.type === 'PipeWire:Interface:Link')
-    .map(o => `${o.info.output_port_id}>${o.info.input_port_id}`));
+    .map(o => `${o.info['output-port-id']}>${o.info['input-port-id']}`));
   const target = nodes.find(n => n.info?.props?.['node.name'] === SINK);
   if (!target) return false;
   const inputs = {};
@@ -60,17 +113,15 @@ async function sync() {
       inputs[p.info.props['audio.channel']] = p.id;
     }
   }
-  const sources = new Set(nodes
-    .filter(n => n.info?.props?.['media.class'] === 'Stream/Output/Audio' && !isOwn(n.info.props)
-      && (!ONLY || n.info.props['application.name'] === ONLY))
-    .map(n => n.id));
+  const sources = new Map(nodes.filter(isPlayback).map(n => [n.id, !offApps().has(appOf(n.info.props).key)]));
   for (const p of ports) {
     if (p.info.direction !== 'output' || !sources.has(p.info.props['node.id'])) continue;
     const ch = p.info.props['audio.channel'];
     const dests = ch === 'MONO' ? [inputs.FL, inputs.FR] : [inputs[ch]];
     for (const d of dests) {
-      if (d != null && !links.has(`${p.id}>${d}`)) {
-        await run('pw-link', [String(p.id), String(d)]).catch(() => {});
+      const on = sources.get(p.info.props['node.id']);
+      if (d != null && links.has(`${p.id}>${d}`) !== on) {
+        await run('pw-link', [...(on ? [] : ['-d']), String(p.id), String(d)]).catch(() => {});
       }
     }
   }
@@ -146,4 +197,4 @@ function stop() {
   }
 }
 
-module.exports = { start, stop, unloadStale, setOwnName, supported, SINK };
+module.exports = { start, stop, apps, setApp, unloadStale, setOwnName, supported, SINK };

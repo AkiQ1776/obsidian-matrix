@@ -15,7 +15,7 @@ A private Matrix client for Linux, built on [Cinny](https://github.com/cinnyapp/
 
   It also blocks Element Call's analytics and crash reporting, turns off Chromium's background calls and crash reporter, and keeps your local IP out of calls.
 - **Discord-style streaming.** A Go-live picker lets you choose quality (720p, 1080p, 1440p or Source, at 30 or 60 fps) and whether to share sound. It prefers hardware AV1, VP9 or H264 encoding. Viewers double-click a stream to watch it fullscreen.
-- **Stream sound without echo.** On PipeWire, shared audio comes from a virtual mic that carries every app's sound except Obsidian's own, so viewers don't hear the call back.
+- **Stream sound without echo.** On PipeWire, shared audio comes from a virtual mic that carries every app's sound except Obsidian's own, so viewers don't hear the call back. You can leave single apps out in the Go-live picker or, during a stream, in Settings > Obsidian Plugins.
 - **A look of its own.** The default *Obsidian* theme is drawn from the app icon: volcanic-glass panels, frosted and rounded, warm off-white text and ember-orange accents only on focus, selected items and unread markers. It restyles the login page (gem, wordmark, glass card, matrix.org preselected), the sidebar and room list, the Go-live picker and the Element Call screen. The glow is one knob, `--obs-glow` (0 off, 1 subtle, 2 strong), in `app/themes/obsidian.css`.
 - **Themes.** It comes with themes and a church-year calendar (LCMS), and loads your own CSS from `~/.config/obsidian-matrix/quickCss.css`.
 - **Plugins.** Silent typing, clean links (tracking parameters removed), X links sent as fixupx, a Bluesky preview hider, and a blur button for media.

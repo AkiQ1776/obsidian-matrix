@@ -9,8 +9,11 @@ const isTop = webFrame.parent === null;
 const PLATFORM = process.platform;
 
 contextBridge.exposeInMainWorld('obsShareAudio', on => ipcRenderer.invoke('obs-share-audio', !!on));
+contextBridge.exposeInMainWorld('obsShareApps', arg => ipcRenderer.invoke('obs-share-apps', arg));
 contextBridge.exposeInMainWorld('obsPlugins', (action, arg) => ipcRenderer.invoke('obs-plugins', action, arg));
 contextBridge.exposeInMainWorld('obsThemes', (action, arg) => ipcRenderer.invoke('obs-themes', action, arg));
+contextBridge.exposeInMainWorld('obsAccounts', (action, arg) => ipcRenderer.invoke('obs-accounts', action, arg));
+contextBridge.exposeInMainWorld('obsPlatform', PLATFORM);
 contextBridge.exposeInMainWorld('obsHw', {
   fix: () => ipcRenderer.invoke('obs-hw-fix'),
   copy: text => ipcRenderer.invoke('obs-copy', String(text)),
@@ -43,39 +46,46 @@ const inPage = (fn, ...args) => {
 // warm off-white text, ember accents. The glow is multiplied by --obs-glow (main.js sends the
 // value, default 1; see app/themes/obsidian.css).
 const FRAME_CSS = `
-.obs-pk { position: fixed; inset: 0; z-index: 2147483003; display: grid; place-items: center; background: rgba(6,5,9,.6);
+.obs-pk { position: fixed; inset: 0; z-index: 2147483003; display: grid; place-items: center; background: rgba(0, 0, 0,.6);
   backdrop-filter: blur(10px); font: 14px/1.4 Inter, 'Noto Sans', 'DejaVu Sans', sans-serif; color: #e8e2da; }
 .obs-pk-card { width: min(420px, 92vw); padding: 22px; border-radius: 18px; box-sizing: border-box;
-  background: linear-gradient(180deg, rgba(34,30,41,.94), rgba(17,15,21,.96)); backdrop-filter: blur(24px);
-  border: 1px solid rgba(232,226,218,.13); box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 calc(var(--obs-glow,1) * 40px) rgb(217 72 15 / calc(var(--obs-glow,1) * .10)); }
+  background: linear-gradient(180deg, rgba(19, 19, 19,.94), rgba(6, 6, 6,.96)); backdrop-filter: blur(24px);
+  border: 1px solid rgba(232,226,218,.13); box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 calc(var(--obs-glow,1) * 40px) rgb(255 72 0 / calc(var(--obs-glow,1) * .10)); }
 .obs-pk-title { font-size: 18px; font-weight: 700; margin-bottom: 14px; }
 .obs-pk-lab { color: #b4ab9f; margin-bottom: 6px; }
 .obs-pk-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .obs-chip { padding: 8px 14px; border: 1px solid rgba(232,226,218,.14); border-radius: 10px; background: rgba(232,226,218,.05);
   color: #e8e2da; cursor: pointer; font: inherit; font-weight: 600; transition: background .15s, border-color .15s; }
 .obs-chip:hover { background: rgba(232,226,218,.10); }
-.obs-chip.on { border-color: rgb(255 154 60 / .85); background: rgb(255 154 60 / .14); box-shadow: 0 0 calc(var(--obs-glow,1) * 12px) rgb(255 154 60 / calc(var(--obs-glow,1) * .22)); }
+.obs-chip.on { border-color: rgb(255 72 0 / .85); background: rgb(255 72 0 / .14); box-shadow: 0 0 calc(var(--obs-glow,1) * 12px) rgb(255 72 0 / calc(var(--obs-glow,1) * .22)); }
 .obs-pk-audio { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
 .obs-pk-audio input { appearance: none; width: 17px; height: 17px; margin: 0; border-radius: 5px; border: 1px solid rgba(232,226,218,.28);
   background: rgba(232,226,218,.06); display: grid; place-content: center; cursor: pointer; }
-.obs-pk-audio input:checked { background: #ff9a3c; border-color: #ff9a3c; }
-.obs-pk-audio input:checked::after { content: ""; width: 4px; height: 8px; border: solid #1d1209; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+.obs-pk-audio input:checked { background: #ff4800; border-color: #ff4800; }
+.obs-pk-audio input:checked::after { content: ""; width: 4px; height: 8px; border: solid #000000; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+.obs-pk-audio:has(+ .obs-pk-apps) { margin-bottom: 8px; }
+.obs-pk-apps { margin: 0 0 16px 25px; }
+.obs-pk-apps[hidden] { display: none; }
+.obs-apps { display: flex; gap: 6px; flex-wrap: wrap; max-height: 150px; overflow-y: auto; }
+.obs-apps .obs-chip { padding: 5px 11px; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.obs-apps .obs-chip:not(.on) { color: #8d857b; text-decoration: line-through; }
+.obs-apps-note { color: #b4ab9f; font-size: 12px; margin-top: 6px; }
 .obs-pk-btns { display: flex; gap: 8px; justify-content: flex-end; }
 .obs-pk-x, .obs-pk-go, .obs-mini { border: 0; border-radius: 10px; cursor: pointer; font: inherit; }
 .obs-pk-x { padding: 8px 14px; background: rgba(232,226,218,.08); color: #e8e2da; }
-.obs-pk-go { padding: 8px 18px; background: #ff9a3c; color: #1d1209; font-weight: 700; }
-.obs-pk-go:hover, .obs-mini:hover { background: #ffb36b; }
-.obs-pk button:focus-visible, .obs-note-box button:focus-visible { outline: 2px solid rgb(255 154 60 / .85); outline-offset: 2px; }
+.obs-pk-go { padding: 8px 18px; background: #ff4800; color: #000000; font-weight: 700; }
+.obs-pk-go:hover, .obs-mini:hover { background: #ff7a45; }
+.obs-pk button:focus-visible, .obs-note-box button:focus-visible { outline: 2px solid rgb(255 72 0 / .85); outline-offset: 2px; }
 .obs-note-box { position: fixed; left: 50%; transform: translateX(-50%); z-index: 2147483002; max-width: 560px; padding: 14px 16px;
-  border-radius: 16px; background: rgba(24,21,30,.92); backdrop-filter: blur(18px); border: 1px solid rgba(232,226,218,.13);
-  border-left: 3px solid #ff9a3c; color: #e8e2da; font: 13px/1.45 Inter, 'Noto Sans', 'DejaVu Sans', sans-serif; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+  border-radius: 16px; background: rgba(11, 11, 11,.92); backdrop-filter: blur(18px); border: 1px solid rgba(232,226,218,.13);
+  border-left: 3px solid #ff4800; color: #e8e2da; font: 13px/1.45 Inter, 'Noto Sans', 'DejaVu Sans', sans-serif; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
 .obs-hwfix { bottom: 92px; }
 .obs-toast { top: 44px; font-size: 14px; }
 .obs-t-title { font-weight: 700; margin-bottom: 4px; }
 .obs-t-btns { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
 .obs-hw-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
 .obs-hw-code { flex: 1; user-select: all; padding: 5px 8px; border-radius: 8px; background: rgba(0,0,0,.35); font-size: 12px; word-break: break-all; }
-.obs-mini { padding: 6px 12px; background: #ff9a3c; color: #1d1209; font-weight: 700; font-size: 12px; }
+.obs-mini { padding: 6px 12px; background: #ff4800; color: #000000; font-weight: 700; font-size: 12px; }
 .obs-mini.quiet { background: rgba(232,226,218,.1); color: #e8e2da; }
 .obs-mini.quiet:hover { background: rgba(232,226,218,.16); }
 `;
@@ -94,8 +104,37 @@ const FRAME_CSS = `
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else go();
 }
 
-// Quality picker shown before going live (in the call iframe), and sender tuning.
+// Buttons for the apps whose sound goes into the share, used by the Go live window and the
+// Obsidian Plugins page. Lit = shared. Refreshes while it is on screen.
 inPage(() => {
+  window.obsAppChips = box => {
+    box.innerHTML = '<div class="obs-apps"></div><div class="obs-apps-note"></div>';
+    const [list, note] = box.children;
+    let shown = '';
+    const draw = apps => {
+      const now = JSON.stringify(apps);
+      if (now === shown) return;
+      shown = now;
+      list.replaceChildren(...apps.map(a => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'obs-chip' + (a.on ? ' on' : '');
+        b.textContent = a.name;   // app names come from other programs: never as HTML
+        b.title = a.on ? 'Shared. Click to leave it out.' : 'Left out. Click to share it.';
+        b.setAttribute('aria-pressed', a.on);
+        b.onclick = async e => { e.preventDefault(); e.stopPropagation(); draw(await window.obsShareApps({ key: a.key, name: a.name, on: !a.on })); };
+        return b;
+      }));
+      note.textContent = apps.length ? 'Click an app to leave its sound out. Apps that start later are shared too.' : 'No app is playing sound. Apps that start later are shared.';
+    };
+    const load = async () => { const apps = await window.obsShareApps().catch(() => null); if (apps) draw(apps); };
+    load();
+    const t = setInterval(() => { if (box.isConnected) load(); else clearInterval(t); }, 3000);
+  };
+});
+
+// Quality picker shown before going live (in the call iframe), and sender tuning.
+inPage(platform => {
   const PRESETS = [['720p', 1280, 720, 2500000], ['1080p', 1920, 1080, 6000000], ['1440p', 2560, 1440, 10000000], ['Source', 3840, 2160, 16000000]];
   window.obsPickQuality = hasAudio => new Promise(async resolve => {
     const saved = JSON.parse(localStorage.getItem('obs-share-pick') || '{"p":1,"fps":30,"audio":true}');
@@ -110,15 +149,17 @@ inPage(() => {
         <div class="obs-pk-row">${PRESETS.map((p, i) => chip('p', i, st.p === i, p[0])).join('')}</div>
         <div class="obs-pk-lab">Frame rate</div>
         <div class="obs-pk-row">${[30, 60].map(f => chip('f', f, st.fps === f, f + ' fps')).join('')}</div>
-        ${hasAudio ? `<label class="obs-pk-audio"><input type="checkbox" data-a ${st.audio ? 'checked' : ''}> Share sound (all apps except Obsidian)</label>` : ''}
+        ${hasAudio ? `<label class="obs-pk-audio"><input type="checkbox" data-a ${st.audio ? 'checked' : ''}> Share sound (all apps except Obsidian)</label>${platform === 'linux' ? `<div class="obs-pk-apps" ${st.audio ? '' : 'hidden'}></div>` : ''}` : ''}
         <div class="obs-pk-btns"><button data-x class="obs-pk-x">Cancel</button>
         <button data-go class="obs-pk-go">Choose screen…</button></div></div>`;
+      const box = d.querySelector('.obs-pk-apps');
+      if (box) window.obsAppChips(box);
     };
     d.onclick = e => {
       const t = e.target;
       if (t.dataset.p) { st.p = +t.dataset.p; draw(); }
       else if (t.dataset.f) { st.fps = +t.dataset.f; draw(); }
-      else if (t.dataset.a !== undefined) st.audio = t.checked;
+      else if (t.dataset.a !== undefined) { st.audio = t.checked; const box = d.querySelector('.obs-pk-apps'); if (box) box.hidden = !st.audio; }
       else if (t.dataset.x !== undefined) { d.remove(); resolve(null); }
       else if (t.dataset.go !== undefined) {
         localStorage.setItem('obs-share-pick', JSON.stringify(st)); d.remove();
@@ -144,7 +185,7 @@ inPage(() => {
     } catch {}
     return origSet.call(this, p);
   };
-});
+}, PLATFORM);
 
 // Lighter screen share: once the share is running, look at the encoder really in use. If it is
 // the processor, cap the share at 720p30 and (Linux) offer the command that installs the driver.
@@ -426,7 +467,7 @@ inPage(() => {
 const FRAME_KIT = KIT; KIT = null;
 if (isTop) {
   webFrame.executeJavaScript('(' + ((kit, css) => {
-    const BRIDGES = ['obsShareAudio', 'obsPlugins', 'obsThemes', 'obsHw', 'obsHoliday'];
+    const BRIDGES = ['obsShareAudio', 'obsShareApps', 'obsPlugins', 'obsThemes', 'obsHw', 'obsHoliday'];
     const setup = w => {
       if (!w || w.__obsKit || typeof w.obsShareAudio === 'function') return true;
       let href = '';
@@ -696,6 +737,7 @@ const obsUi = async (platform) => {
   .obs-slider input { flex: 1; accent-color: $Primary.Main; }
   .obs-slider span { width: 36px; text-align: right; }
   .obs-time, .obs-text { background: $Background.Container; color: inherit; border: 1px solid $Surface.ContainerLine; border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 13px; color-scheme: dark; }
+  #obs-acct-back { position: fixed; top: 38px; left: 18px; z-index: 2147482999; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   .obs-note { font-size: 12px; color: $Primary.OnContainer; }
   #obs-holiday { position: fixed; inset: 0; z-index: 2147483002; display: grid; place-items: center; background: rgba(0,0,0,.35); backdrop-filter: blur(10px); }
   #obs-holiday .card { width: min(380px, 90vw); padding: 26px 28px 18px; border-radius: 16px; text-align: center;
@@ -737,6 +779,24 @@ const obsUi = async (platform) => {
     plugins: { label: 'Obsidian Plugins', load: async () => { plug = await window.obsPlugins('get'); }, draw: drawPlugins },
   };
   const render = panel => pages[open].draw(panel);
+
+  // On the login page: the way back to an account that is already signed in.
+  let backBusy = false;
+  async function loginBack() {
+    const box = document.getElementById('obs-acct-back');
+    if (!/^\/(login|register|reset-password)/.test(location.pathname)) { if (box) box.remove(); return; }
+    if (box || backBusy) return;
+    backBusy = true;
+    const a = await window.obsAccounts('get').catch(() => null);
+    backBusy = false;
+    const others = a ? a.list.filter(x => x.id !== a.active && x.user) : [];
+    if (!others.length || document.getElementById('obs-acct-back')) return;
+    const d = document.createElement('div');
+    d.id = 'obs-acct-back';
+    d.innerHTML = others.map(x => `<button class="obs-btn" data-acct="${esc(x.id)}">← Back to ${esc(x.user)}</button>`).join('');
+    d.onclick = e => { const b = e.target.closest('button'); if (b) window.obsAccounts('switch', b.dataset.acct); };
+    document.body.appendChild(d);
+  }
 
   function drawThemes(panel) {
     if (!state) { panel.innerHTML = '<p class="obs-sub">Loading…</p>'; return; }
@@ -847,6 +907,7 @@ const obsUi = async (platform) => {
       <h2>Screen share</h2>
       ${row('Lighter screen share', "When this PC can't encode video on its graphics chip, your share is capped at 720p and 30 fps so it doesn't max out the processor.", sw('lightShare', 'Lighter screen share'))}
       ${row('Compatible call video', "Turn this on if a friend can't see your camera or stream. It uses more processor and starts with your next call.", sw('compatVideo', 'Compatible call video'))}
+      ${window.obsPlatform === 'linux' ? '<div class="obs-row"><span class="grow"><b>Stream sound</b><br><span class="obs-sub" style="font-size:12px">Every app except Obsidian is shared. You can change this during a stream.</span><div id="obs-share-apps" style="margin-top:8px"></div></span></div>' : ''}
       <h2>Blur media</h2>
       ${row('Blur button on pictures and videos', 'Point at a picture or video in the timeline and click the eye to blur it. It stays blurred, even after a restart; click again to unblur.', sw('blurMedia', 'Blur media'))}
       <h2>Clean links</h2>
@@ -854,6 +915,8 @@ const obsUi = async (platform) => {
       <h2>X and Bluesky</h2>
       ${row('Better X links', 'X and Twitter post links get a full preview (text, pictures, video) through fixupx.com, in what you send and in what you receive. Clicking still opens the post on X.', sw('xLinks', 'Better X links'))}
       ${row('Hide Bluesky previews', 'Link previews for bsky.app links are not loaded or shown.', sw('hideBluesky', 'Hide Bluesky'))}`;
+    const apps = panel.querySelector('#obs-share-apps');
+    if (apps) window.obsAppChips(apps);
     panel.onclick = async e => {
       const d = e.target.closest('button[data-act^="diag"]');
       if (d) return diagClick(d, panel);
@@ -962,10 +1025,12 @@ const obsUi = async (platform) => {
       queued = false;
       if (document.body) titlebar();
       addTab();
+      loginBack();
       if (open && !document.getElementById('obs-panel')) show(open);
     });
   });
   titlebar();
+  loginBack();
   uiObs.observe(document.documentElement, { childList: true, subtree: true });
   window.__obsUi = { show, hide, findNav };
 };
@@ -1002,9 +1067,9 @@ if (process.isMainFrame) {
       st.textContent = `.obs-op-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 4px;
         padding: 0 14px; border-radius: 12px; border: 1px solid rgba(232,226,218,.16); background: rgba(232,226,218,.06); color: #e8e2da;
         font: inherit; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s; }
-        .obs-op-btn svg { color: #ff9a3c; }
-        .obs-op-btn:hover { background: rgb(255 154 60 / .10); border-color: rgb(255 154 60 / .55); }
-        .obs-op-btn:focus-visible { outline: 2px solid rgb(255 154 60 / .8); outline-offset: 2px; box-shadow: 0 0 calc(var(--obs-glow,1) * 10px) rgb(255 154 60 / calc(var(--obs-glow,1) * .25)); }`;
+        .obs-op-btn svg { color: #ff4800; }
+        .obs-op-btn:hover { background: rgb(255 72 0 / .10); border-color: rgb(255 72 0 / .55); }
+        .obs-op-btn:focus-visible { outline: 2px solid rgb(255 72 0 / .8); outline-offset: 2px; box-shadow: 0 0 calc(var(--obs-glow,1) * 10px) rgb(255 72 0 / calc(var(--obs-glow,1) * .25)); }`;
       document.head.appendChild(st);
     }
     b.onclick = () => ipcRenderer.invoke('obs-op-fill');

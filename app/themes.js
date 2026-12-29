@@ -65,8 +65,8 @@ function readDir(dir, source) {
              // "@group church" lists the theme under Church year instead of Themes.
              group: meta.group === 'church' ? 'church' : '',
              base: /^[a-z-]+$/.test(meta.base || '') ? meta.base : '',
-             // "@icon #light #dark" recolours the app icon while this theme is on top.
-             icon: (meta.icon || '').split(/\s+/).filter(c => /^#[0-9a-f]{3,8}$/i.test(c)).slice(0, 2) };
+             // "@icon #light #dark [#stone]" recolours the app icon while this theme is on top.
+             icon: (meta.icon || '').split(/\s+/).filter(c => /^#[0-9a-f]{3,8}$/i.test(c)).slice(0, 3) };
   });
 }
 
@@ -121,7 +121,7 @@ function iconColors() {
   const s = loadState(), by = new Map(all().map(t => [t.id, t]));
   for (const id of [...s.enabled].reverse()) {
     const t = by.get(id);
-    if (t && t.icon.length === 2) return t.icon;
+    if (t && t.icon.length >= 2) return t.icon;
   }
   return null;
 }

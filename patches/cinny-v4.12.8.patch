@@ -57,14 +57,14 @@ index acdcd00..6ce5537 100644
    "lang": "en-US",
 diff --git a/src/app/components/ObsidianGem.tsx b/src/app/components/ObsidianGem.tsx
 new file mode 100644
-index 0000000..88b4877
+index 0000000..01406db
 --- /dev/null
 +++ b/src/app/components/ObsidianGem.tsx
 @@ -0,0 +1,87 @@
 +import React from 'react';
 +
 +// Obsidian's icon as inline SVG (same geometry as app/icondraw.js, viewBox 1024).
-+// The ember glow colours are plain attributes so the theme can leave them alone.
++// Red glass; the glow colours are plain attributes so the theme can leave them alone.
 +export function ObsidianGem({ size = 64, tile = true }: { size?: number; tile?: boolean }) {
 +  return (
 +    <svg
@@ -77,32 +77,32 @@ index 0000000..88b4877
 +    >
 +      <defs>
 +        <linearGradient id="obs-g-tile" x1="0" y1="0" x2="0" y2="1">
-+          <stop offset="0" stopColor="#1d1a22" />
-+          <stop offset="1" stopColor="#09080c" />
++          <stop offset="0" stopColor="#161616" />
++          <stop offset="1" stopColor="#050505" />
 +        </linearGradient>
 +        <radialGradient id="obs-g-halo" cx="512" cy="560" r="460" gradientUnits="userSpaceOnUse">
-+          <stop offset="0" stopColor="#d9480f" stopOpacity=".67" />
-+          <stop offset="1" stopColor="#d9480f" stopOpacity="0" />
++          <stop offset="0" stopColor="#a80f14" stopOpacity=".67" />
++          <stop offset="1" stopColor="#a80f14" stopOpacity="0" />
 +        </radialGradient>
 +        <linearGradient id="obs-g-f1" x1="0" y1="150" x2="0" y2="880" gradientUnits="userSpaceOnUse">
-+          <stop offset="0" stopColor="#4a4553" />
-+          <stop offset="1" stopColor="#1c1a22" />
++          <stop offset="0" stopColor="#c4161c" />
++          <stop offset="1" stopColor="#3b0708" />
 +        </linearGradient>
 +        <linearGradient id="obs-g-f2" x1="0" y1="150" x2="0" y2="880" gradientUnits="userSpaceOnUse">
-+          <stop offset="0" stopColor="#2c2933" />
-+          <stop offset="1" stopColor="#0e0d12" />
++          <stop offset="0" stopColor="#810f12" />
++          <stop offset="1" stopColor="#1f0404" />
 +        </linearGradient>
 +        <linearGradient id="obs-g-f3" x1="0" y1="150" x2="0" y2="880" gradientUnits="userSpaceOnUse">
-+          <stop offset="0" stopColor="#25222c" />
-+          <stop offset="1" stopColor="#0d0c11" />
++          <stop offset="0" stopColor="#890f14" />
++          <stop offset="1" stopColor="#270406" />
 +        </linearGradient>
 +        <linearGradient id="obs-g-f4" x1="0" y1="150" x2="0" y2="880" gradientUnits="userSpaceOnUse">
-+          <stop offset="0" stopColor="#17151b" />
-+          <stop offset="1" stopColor="#050507" />
++          <stop offset="0" stopColor="#52090c" />
++          <stop offset="1" stopColor="#120203" />
 +        </linearGradient>
 +        <linearGradient id="obs-g-f5" x1="0" y1="150" x2="0" y2="880" gradientUnits="userSpaceOnUse">
-+          <stop offset="0" stopColor="#1c1a21" />
-+          <stop offset="1" stopColor="#060608" />
++          <stop offset="0" stopColor="#760d11" />
++          <stop offset="1" stopColor="#1f0404" />
 +        </linearGradient>
 +        <filter id="obs-g-rim" x="-20%" y="-20%" width="140%" height="140%">
 +          <feGaussianBlur stdDeviation="14" />
@@ -121,7 +121,7 @@ index 0000000..88b4877
 +        <polyline
 +          points="330,740 512,880 694,740 724,330"
 +          fill="none"
-+          stroke="#ff9a3c"
++          stroke="#ff2d2d"
 +          strokeWidth="12"
 +          filter="url(#obs-g-rim)"
 +          opacity=".7"
@@ -129,7 +129,7 @@ index 0000000..88b4877
 +        <polyline
 +          points="330,740 512,880 694,740 724,330"
 +          fill="none"
-+          stroke="#ff9a3c"
++          stroke="#ff2d2d"
 +          strokeWidth="12"
 +        />
 +        <polygon
@@ -243,6 +243,112 @@ index d3dcde9..23045c1 100644
                    </Box>
                  </Box>
                </Box>
+diff --git a/src/app/features/settings/account/Account.tsx b/src/app/features/settings/account/Account.tsx
+index c4b56e4..988a1bd 100644
+--- a/src/app/features/settings/account/Account.tsx
++++ b/src/app/features/settings/account/Account.tsx
+@@ -2,6 +2,7 @@ import React from 'react';
+ import { Box, Text, IconButton, Icon, Icons, Scroll } from 'folds';
+ import { Page, PageContent, PageHeader } from '../../../components/page';
+ import { MatrixId } from './MatrixId';
++import { SwitchAccount } from './SwitchAccount';
+ import { Profile } from './Profile';
+ import { ContactInformation } from './ContactInfo';
+ import { IgnoredUserList } from './IgnoredUserList';
+@@ -32,6 +33,7 @@ export function Account({ requestClose }: AccountProps) {
+             <Box direction="Column" gap="700">
+               <Profile />
+               <MatrixId />
++              <SwitchAccount />
+               <ContactInformation />
+               <IgnoredUserList />
+             </Box>
+diff --git a/src/app/features/settings/account/SwitchAccount.tsx b/src/app/features/settings/account/SwitchAccount.tsx
+new file mode 100644
+index 0000000..59670b0
+--- /dev/null
++++ b/src/app/features/settings/account/SwitchAccount.tsx
+@@ -0,0 +1,80 @@
++import React, { useEffect, useState } from 'react';
++import { Box, Button, Text } from 'folds';
++import { useMatrixClient } from '../../../hooks/useMatrixClient';
++import { SequenceCard } from '../../../components/sequence-card';
++import { SequenceCardStyle } from '../styles.css';
++import { SettingTile } from '../../../components/setting-tile';
++
++type ObsAccounts = { active: string; list: { id: string; user: string }[] };
++type ObsAccountsApi = (
++  action: 'get' | 'switch' | 'add',
++  id?: string
++) => Promise<ObsAccounts | null>;
++
++// Provided by Obsidian's preload.js. Missing when the bundle runs in a plain browser.
++const { obsAccounts } = window as unknown as { obsAccounts?: ObsAccountsApi };
++
++export function SwitchAccount() {
++  const mx = useMatrixClient();
++  const [accounts, setAccounts] = useState<ObsAccounts | null>(null);
++
++  useEffect(() => {
++    let alive = true;
++    obsAccounts?.('get').then((result) => {
++      if (alive) setAccounts(result);
++    });
++    return () => {
++      alive = false;
++    };
++  }, []);
++
++  if (!obsAccounts) return null;
++  const others = accounts?.list.filter((account) => account.id !== accounts.active) ?? [];
++
++  return (
++    <Box direction="Column" gap="100">
++      <Text size="L400">Switch Account</Text>
++      <SequenceCard
++        className={SequenceCardStyle}
++        variant="SurfaceVariant"
++        direction="Column"
++        gap="400"
++      >
++        <SettingTile title={mx.getUserId() ?? ''} description="Open now" />
++        {others.map((account) => (
++          <SettingTile
++            key={account.id}
++            title={account.user || 'Not signed in'}
++            after={
++              <Button
++                size="300"
++                radii="300"
++                variant="Secondary"
++                fill="Soft"
++                data-obs-switch={account.id}
++                onClick={() => obsAccounts('switch', account.id)}
++              >
++                <Text size="B300">Switch</Text>
++              </Button>
++            }
++          />
++        ))}
++        <SettingTile
++          title="Add another account"
++          description="You stay signed in here. Only the open account gets messages and calls."
++          after={
++            <Button
++              size="300"
++              radii="300"
++              variant="Primary"
++              data-obs-add-account
++              onClick={() => obsAccounts('add')}
++            >
++              <Text size="B300">Add</Text>
++            </Button>
++          }
++        />
++      </SequenceCard>
++    </Box>
++  );
++}
 diff --git a/src/app/features/settings/notifications/SystemNotification.tsx b/src/app/features/settings/notifications/SystemNotification.tsx
 index e0df06d..2566b21 100644
 --- a/src/app/features/settings/notifications/SystemNotification.tsx

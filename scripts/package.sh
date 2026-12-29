@@ -49,7 +49,7 @@ cp -r "$A" "$P/opt/obsidian-matrix"
 chmod 4755 "$P/opt/obsidian-matrix/electron/chrome-sandbox"   # works where user namespaces are blocked (Ubuntu)
 ln -s /opt/obsidian-matrix/scripts/obsidian-matrix "$P/usr/bin/obsidian-matrix"
 sed 's|@RUN@|obsidian-matrix|' "$ROOT/obsidian-matrix.desktop.in" > "$P/usr/share/applications/obsidian-matrix.desktop"
-cp "$ROOT/app/icon.png" "$P/usr/share/icons/hicolor/512x512/apps/obsidian-matrix.png"
+cp "$ROOT/app/icon.png" "$P/usr/share/icons/hicolor/512x512/apps/obsidianmatrix.png"
 cp "$ROOT/LICENSE" "$P/usr/share/licenses/obsidian-matrix/"
 chmod 644 "$P/usr/share/applications/"* "$P/usr/share/icons/hicolor/512x512/apps/"* "$P/usr/share/licenses/obsidian-matrix/"*
 KB="$(du -sk "$P" | cut -f1)"
@@ -103,7 +103,7 @@ chmod 644 "$P/.PKGINFO"
 
 # AppImage
 cp "$P/usr/share/applications/obsidian-matrix.desktop" "$A/"
-cp "$ROOT/app/icon.png" "$A/obsidian-matrix.png"
+cp "$ROOT/app/icon.png" "$A/obsidianmatrix.png"
 printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/scripts/obsidian-matrix" "$@"\n' > "$A/AppRun"; chmod 755 "$A/AppRun"
 ARCH=x86_64 "$tool" --appimage-extract-and-run --no-appstream --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 --mksquashfs-opt -b --mksquashfs-opt 1M "$A" "$OUT/Obsidian-Matrix-$VERSION-x86_64.AppImage" > "$WORK/ai.log" 2>&1 || { tail -20 "$WORK/ai.log"; exit 1; }
 

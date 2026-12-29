@@ -1,14 +1,14 @@
 /**
  * @name Obsidian
  * @author Obsidian
- * @icon #ff9a3c #d9480f
- * @description The app's own look, drawn from its icon: volcanic-glass panels, frosted and rounded, warm off-white text, ember-orange only on accents. One knob for the glow: --obs-glow (0 = off, 1 = subtle, 2 = strong).
+ * @icon #ff2d2d #a80f14 #c4161c
+ * @description The app's own look, drawn from its icon: black volcanic glass, rounded panels, warm off-white text, #ff4800 orange only on accents. One knob for the glow: --obs-glow (0 = off, 1 = subtle, 2 = strong).
  * @license MIT
  */
-/* ---- Palette (from the icon) ------------------------------------------------------------
-   tile      #221e1a -> #0e0a06      charcoal glass, facets #2a2622 #1c1814
+/* ---- Palette: black and #ff4800 ------------------------------------------------------------
+   floor     #000000                 pure black, panels in neutral near-black
    text      #e8e2da (warm off-white, never #fff)   muted #b4ab9f
-   accent    #ff9a3c (ember rim)     deep ember #d9480f
+   accent    #ff4800 (orange)     deep ember #b33200
    THE GLOW RULE: every glow, halo and tint of orange is multiplied by --obs-glow, so changing
    that one number (set it on html, e.g. html { --obs-glow: 0.5 }) dials all of it up or down.
    Orange appears only on accents, focus rings, selected/active items and unread markers. */
@@ -16,60 +16,60 @@ html {
   --obs-glow: 1;
   --g: var(--obs-glow);
   --ink: #e8e2da; --ink-dim: #b4ab9f;
-  --accent: #ff9a3c; --accent-dark: #d9480f; --accent-light: #ffb36b; --on-accent: #1d1209;
-  --floor: #0e0a06;
+  --accent: #ff4800; --accent-dark: #b33200; --accent-light: #ff7a45; --on-accent: #000000;
+  --floor: #000000;
   --glass-a: .70;                 /* panel opacity: low enough to be frosted over the backdrop */
   --edge: rgba(232, 226, 218, .09);
   --edge-top: rgba(232, 226, 218, .14);  /* the thin light top-left rim of the gem */
   background: var(--floor) !important;
   color-scheme: dark;
 }
-/* Backdrop the glass sits on: charcoal gradient from the icon tile, an ember haze low right
+/* Backdrop the glass sits on: black, a faint orange haze low right
    (the glow behind the rim), and your wallpaper (if any) dimmed underneath. */
 html body[class]::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(60% 55% at 92% 100%, rgb(217 72 15 / calc(var(--g) * .20)), transparent 70%),
+    radial-gradient(60% 55% at 92% 100%, rgb(255 72 0 / calc(var(--g) * .08)), transparent 70%),
     radial-gradient(40% 40% at 8% 0%, rgb(232 226 218 / .05), transparent 70%),
     var(--obs-wallpaper, linear-gradient(#0000, #0000)) center / cover,
-    linear-gradient(180deg, #221e1a, #0e0a06);
+    linear-gradient(#000, #000);
 }
 html body[class] {
   background: transparent;
-  --sb: rgba(20, 16, 12, var(--glass-a));      /* sidebar / nav glass */
-  $Background.Container: rgba(18, 14, 10, .74);
-  $Background.ContainerHover: rgba(43, 39, 35, .62);
-  $Background.ContainerActive: rgba(53, 49, 45, .66);
+  --sb: rgba(4, 4, 4, var(--glass-a));      /* sidebar / nav glass */
+  $Background.Container: rgba(3, 3, 3, .74);
+  $Background.ContainerHover: rgba(22, 22, 22, .62);
+  $Background.ContainerActive: rgba(29, 29, 29, .66);
   $Background.ContainerLine: var(--edge);
   $Background.OnContainer: var(--ink);
-  $Surface.Container: rgba(26, 22, 18, .72);
-  $Surface.ContainerHover: rgba(42, 38, 34, .66);
-  $Surface.ContainerActive: rgba(51, 47, 43, .70);
+  $Surface.Container: rgba(9, 9, 9, .72);
+  $Surface.ContainerHover: rgba(21, 21, 21, .66);
+  $Surface.ContainerActive: rgba(28, 28, 28, .70);
   $Surface.ContainerLine: var(--edge);
   $Surface.OnContainer: var(--ink);
-  $SurfaceVariant.Container: rgba(35, 31, 27, .72);
-  $SurfaceVariant.ContainerHover: rgba(46, 42, 38, .72);
-  $SurfaceVariant.ContainerActive: rgba(55, 51, 47, .74);
+  $SurfaceVariant.Container: rgba(16, 16, 16, .72);
+  $SurfaceVariant.ContainerHover: rgba(24, 24, 24, .72);
+  $SurfaceVariant.ContainerActive: rgba(31, 31, 31, .74);
   $SurfaceVariant.ContainerLine: var(--edge);
   $SurfaceVariant.OnContainer: var(--ink);
   $Primary.Main: var(--accent);
   $Primary.MainHover: var(--accent-light);
-  $Primary.MainActive: #e8862e;
+  $Primary.MainActive: #d93d00;
   $Primary.MainLine: var(--accent-dark);
   $Primary.OnMain: var(--on-accent);
-  $Primary.Container: color-mix(in srgb, var(--accent) 16%, #201c18);
-  $Primary.ContainerHover: color-mix(in srgb, var(--accent) 22%, #201c18);
-  $Primary.ContainerActive: color-mix(in srgb, var(--accent) 28%, #201c18);
-  $Primary.ContainerLine: color-mix(in srgb, var(--accent) 38%, #201c18);
+  $Primary.Container: color-mix(in srgb, var(--accent) 16%, #0e0e0e);
+  $Primary.ContainerHover: color-mix(in srgb, var(--accent) 22%, #0e0e0e);
+  $Primary.ContainerActive: color-mix(in srgb, var(--accent) 28%, #0e0e0e);
+  $Primary.ContainerLine: color-mix(in srgb, var(--accent) 38%, #0e0e0e);
   $Primary.OnContainer: var(--accent-light);
   $Secondary.Main: #d8d0c6;
   $Secondary.MainHover: #cac2b7;
   $Secondary.MainActive: #bcb4a9;
   $Secondary.MainLine: #aaa298;
-  $Secondary.OnMain: #1c1814;
-  $Secondary.Container: rgba(53, 49, 45, .92);
-  $Secondary.ContainerHover: rgba(63, 59, 55, .94);
-  $Secondary.ContainerActive: rgba(73, 69, 65, .95);
+  $Secondary.OnMain: #0a0a0a;
+  $Secondary.Container: rgba(29, 29, 29, .92);
+  $Secondary.ContainerHover: rgba(37, 37, 37, .94);
+  $Secondary.ContainerActive: rgba(44, 44, 44, .95);
   $Secondary.ContainerLine: rgba(232, 226, 218, .16);
   $Secondary.OnContainer: var(--ink);
   $Success.OnContainer: #9bd6a8;
@@ -78,13 +78,13 @@ html body[class] {
   $Critical.OnContainer: #f0a39b;
   $Other.FocusRing: color-mix(in srgb, var(--accent) 70%, transparent);
   $Other.Shadow: rgba(0, 0, 0, .55);
-  $Other.Overlay: rgba(11, 7, 3, .62);
+  $Other.Overlay: rgba(0, 0, 0, .62);
 }
 
 /* ---- Frosted panels --------------------------------------------------------------------- */
 html body[class] header { backdrop-filter: blur(18px) saturate(1.15); border-bottom-color: var(--edge) !important; }
 html body[class] [role="menu"], html body[class] [role="dialog"], html body[class] [role="tooltip"], html body[class] ._1fptcza0 {
-  background: rgba(29, 25, 21, .90) !important;
+  background: rgba(11, 11, 11, .90) !important;
   backdrop-filter: blur(26px) saturate(1.2);
   border: 1px solid var(--edge-top);
   border-radius: 1rem;
@@ -95,7 +95,7 @@ html body[class] [data-focus-lock-disabled] ~ *, html body[class] [class*="Overl
 
 /* ---- Text: warm, never pure white -------------------------------------------------------- */
 html body[class] { color: var(--ink); }
-html body[class] ::selection { background: rgb(255 154 60 / .32); color: inherit; }
+html body[class] ::selection { background: rgb(255 72 0 / .32); color: inherit; }
 
 /* ---- Inputs ----------------------------------------------------------------------------- */
 html body[class] input, html body[class] textarea {
@@ -107,7 +107,7 @@ html body[class] textarea {
 }
 html body[class] input:focus-visible, html body[class] textarea:focus-visible, html body[class] [contenteditable="true"]:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent) !important; outline-offset: 0;
-  box-shadow: 0 0 calc(var(--g) * 10px) rgb(255 154 60 / calc(var(--g) * .22));
+  box-shadow: 0 0 calc(var(--g) * 10px) rgb(255 72 0 / calc(var(--g) * .22));
 }
 html body[class] :focus-visible { outline-color: color-mix(in srgb, var(--accent) 75%, transparent); }
 
@@ -116,80 +116,80 @@ html body[class] button { border-radius: .75rem; }
 
 /* ---- Selected / active items: ember tint, thin orange marker --------------------------- */
 html body[class] [role="menu"] [aria-pressed="true"], html body[class] [role="dialog"] button[aria-pressed="true"]:not([data-obs-item]) {
-  background-color: color-mix(in srgb, var(--accent) 13%, rgba(35, 31, 27, .7)) !important;
-  box-shadow: inset 2px 0 0 var(--accent), 0 0 calc(var(--g) * 14px) rgb(255 154 60 / calc(var(--g) * .10));
+  background-color: color-mix(in srgb, var(--accent) 13%, rgba(16, 16, 16, .7)) !important;
+  box-shadow: inset 2px 0 0 var(--accent), 0 0 calc(var(--g) * 14px) rgb(255 72 0 / calc(var(--g) * .10));
 }
 
 /* ---- Scrollbars ------------------------------------------------------------------------- */
 html ::-webkit-scrollbar-thumb { background: rgb(232 226 218 / .16); }
-html ::-webkit-scrollbar-thumb:hover { background: rgb(255 154 60 / calc(.25 + var(--g) * .15)); }
+html ::-webkit-scrollbar-thumb:hover { background: rgb(255 72 0 / calc(.25 + var(--g) * .15)); }
 
 /* ---- Sidebar (space bar, left) ----------------------------------------------------------
    Folds' hashed classes are stable for Cinny 4.12.8 (the build is pinned): _1ho1fyw0 = Sidebar,
    _1ho1fyw5 = the selected sidebar entry, _13qe89m6 = folds Badge (unread counts), t4fedt8 = nav item, coabsl0 = composer. */
 html body[class] ._1ho1fyw0 {
-  background: linear-gradient(180deg, rgba(25, 21, 17, .72), rgba(15, 11, 7, .78)) !important;
+  background: linear-gradient(180deg, rgba(8, 8, 8, .72), rgba(1, 1, 1, .78)) !important;
   backdrop-filter: blur(28px) saturate(1.2);
   border-right: 1px solid var(--edge-top);
 }
 html body[class] ._1ho1fyw0 button { border-radius: 14px; }
 html body[class] ._1ho1fyw0 ._1ho1fyw5 button {
-  box-shadow: 0 0 0 1.5px rgb(255 154 60 / .65), 0 0 calc(var(--g) * 14px) rgb(255 154 60 / calc(var(--g) * .22));
+  box-shadow: 0 0 0 1.5px rgb(255 72 0 / .65), 0 0 calc(var(--g) * 14px) rgb(255 72 0 / calc(var(--g) * .22));
 }
 html body[class] ._1ho1fyw5::before {
   background: var(--accent) !important; border-radius: 0 4px 4px 0;
-  box-shadow: 0 0 calc(var(--g) * 8px) rgb(255 154 60 / calc(var(--g) * .55));
+  box-shadow: 0 0 calc(var(--g) * 8px) rgb(255 72 0 / calc(var(--g) * .55));
 }
 /* Unread counts and markers: ember, with a small halo */
-html body[class] ._1ho1fyw0 ._13qe89m6, html body[class] .t4fedt8 ._13qe89m6 { box-shadow: 0 0 calc(var(--g) * 8px) rgb(255 154 60 / calc(var(--g) * .35)); }
+html body[class] ._1ho1fyw0 ._13qe89m6, html body[class] .t4fedt8 ._13qe89m6 { box-shadow: 0 0 calc(var(--g) * 8px) rgb(255 72 0 / calc(var(--g) * .35)); }
 
 /* ---- Room list / nav panel -------------------------------------------------------------- */
 html body[class] .t4fedt8[aria-selected="true"] {
-  background-color: color-mix(in srgb, var(--accent) 12%, rgba(35, 31, 27, .72)) !important;
-  box-shadow: inset 2px 0 0 var(--accent), 0 0 calc(var(--g) * 14px) rgb(255 154 60 / calc(var(--g) * .09));
+  background-color: color-mix(in srgb, var(--accent) 12%, rgba(16, 16, 16, .72)) !important;
+  box-shadow: inset 2px 0 0 var(--accent), 0 0 calc(var(--g) * 14px) rgb(255 72 0 / calc(var(--g) * .09));
 }
 html body[class] .t4fedt8 { border-radius: .75rem; }
 
 /* ---- Composer, search, header ------------------------------------------------------------ */
 html body[class] [data-editable-name="RoomInput"] { caret-color: var(--accent); }
-html body[class] .coabsl0:focus-within { box-shadow: inset 0 0 0 1px rgb(255 154 60 / .65), 0 0 calc(var(--g) * 14px) rgb(255 154 60 / calc(var(--g) * .18)); }
+html body[class] .coabsl0:focus-within { box-shadow: inset 0 0 0 1px rgb(255 72 0 / .65), 0 0 calc(var(--g) * 14px) rgb(255 72 0 / calc(var(--g) * .18)); }
 
 /* ---- Login page (markup: cinny AuthLayout; classes obs-auth*) ---------------------------- */
 html body[class] .obs-auth {
-  background: radial-gradient(55% 45% at 50% 38%, rgb(217 72 15 / calc(var(--g) * .10)), transparent 70%) !important;
-  background-image: radial-gradient(55% 45% at 50% 38%, rgb(217 72 15 / calc(var(--g) * .10)), transparent 70%) !important;
+  background: radial-gradient(55% 45% at 50% 38%, rgb(255 72 0 / calc(var(--g) * .10)), transparent 70%) !important;
+  background-image: radial-gradient(55% 45% at 50% 38%, rgb(255 72 0 / calc(var(--g) * .10)), transparent 70%) !important;
 }
 html body[class] .obs-auth-card {
   max-width: 440px; margin-top: 6vh; border-radius: 26px;
-  background: linear-gradient(180deg, rgba(41, 37, 33, .58), rgba(21, 17, 13, .66)) !important;
+  background: linear-gradient(180deg, rgba(20, 20, 20, .58), rgba(5, 5, 5, .66)) !important;
   backdrop-filter: blur(30px) saturate(1.25);
   border: 1px solid var(--edge-top);
   box-shadow: 0 28px 70px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(232, 226, 218, .08);
 }
 html body[class] .obs-auth-head { height: auto !important; min-height: 0; padding: 38px 0 0 !important; border: 0 !important; background: transparent !important; backdrop-filter: none; }
 html body[class] .obs-auth-brand { align-items: center; }
-html body[class] .obs-auth .obs-gem { border-radius: 24%; filter: drop-shadow(0 6px calc(8px + var(--g) * 14px) rgb(217 72 15 / calc(var(--g) * .30))); }
+html body[class] .obs-auth .obs-gem { border-radius: 24%; filter: drop-shadow(0 6px calc(8px + var(--g) * 14px) rgb(196 22 28 / calc(var(--g) * .30))); }
 html body[class] .obs-wordmark { font-size: 1.5rem; font-weight: 500; letter-spacing: .22em; text-indent: .22em; color: var(--ink); }
 html body[class] .obs-auth-card > div:last-child, html body[class] .obs-auth-card [class*="AuthCardContent"] { padding-top: 26px; }
 html body[class] .obs-auth-card h1, html body[class] .obs-auth-card h2 { font-weight: 600; letter-spacing: .02em; }
 html body[class] .obs-auth-card input { background: transparent !important; box-shadow: none !important; outline: none !important; }
-html body[class] .obs-auth-card :has(> input) { background: rgba(13, 9, 5, .55) !important; border-radius: .875rem; border: 1px solid rgba(232, 226, 218, .14) !important; transition: border-color .15s, box-shadow .15s; }
-html body[class] .obs-auth-card :has(> input:focus-visible) { border-color: rgb(255 154 60 / .75) !important; box-shadow: 0 0 calc(var(--g) * 10px) rgb(255 154 60 / calc(var(--g) * .22)) !important; }
+html body[class] .obs-auth-card :has(> input) { background: rgba(0, 0, 0, .55) !important; border-radius: .875rem; border: 1px solid rgba(232, 226, 218, .14) !important; transition: border-color .15s, box-shadow .15s; }
+html body[class] .obs-auth-card :has(> input:focus-visible) { border-color: rgb(255 72 0 / .75) !important; box-shadow: 0 0 calc(var(--g) * 10px) rgb(255 72 0 / calc(var(--g) * .22)) !important; }
 html body[class] .obs-auth-card a { color: var(--accent-light); }
 html body[class] .obs-auth-foot, html body[class] .obs-auth-foot a { color: var(--ink-dim); opacity: .85; }
 html body[class] .obs-auth-foot a:hover { color: var(--accent-light); }
 
 /* Welcome page + About: the gem */
-html body[class] .obs-gem { filter: drop-shadow(0 4px calc(var(--g) * 12px) rgb(217 72 15 / calc(var(--g) * .22))); }
+html body[class] .obs-gem { filter: drop-shadow(0 4px calc(var(--g) * 12px) rgb(196 22 28 / calc(var(--g) * .22))); }
 
 /* No purple/blue/pink: name, avatar and link colours stay in warm earth tones. */
-body.dark-theme, body {
-  --tc-link: #ffb36b;
+html body[class] {
+  --tc-link: #ff7a45;
   --mx-uc-1: #e8a25c;  /* amber */
   --mx-uc-2: #d9734a;  /* rust */
   --mx-uc-3: #b8b06a;  /* olive gold */
   --mx-uc-4: #e5645c;  /* ember red */
-  --mx-uc-5: #ff9a3c;  /* orange */
+  --mx-uc-5: #ff4800;  /* orange */
   --mx-uc-6: #c9a27e;  /* sand */
   --mx-uc-7: #b98a5e;  /* bronze */
   --mx-uc-8: #9fb070;  /* moss */

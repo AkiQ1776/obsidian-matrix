@@ -1,6 +1,7 @@
 // Obsidian's icon, drawn in code (no image tools needed). draw() runs inside a page, so it is
-// shipped to the renderer as a string. Spec: { size, colors: [accent, glow]?, base?, badge? }.
-// - Without base: a dark volcanic-glass gem, its rim and inner glints tinted by colors.
+// shipped to the renderer as a string. Spec: { size, colors: [accent, glow, stone]?, base?, badge? }.
+// - Without base: a volcanic-glass gem, its rim and glow tinted by colors. A stone colour
+//   makes the glass itself that colour (the default is red obsidian); without one it stays dark.
 // - With base (a data: URL of an icon): that icon, plus an optional red count bubble.
 async function draw(spec) {
   const c = document.createElement('canvas');
@@ -12,13 +13,13 @@ async function draw(spec) {
     await img.decode();
     g.drawImage(img, 0, 0, spec.size, spec.size);
   } else {
-    const [accent, glow] = spec.colors || ['#ff9a3c', '#d9480f'];
+    const [accent, glow, stone] = spec.colors || ['#ff2d2d', '#a80f14', '#c4161c'];
     g.scale(spec.size / 1024, spec.size / 1024);
     // Rounded dark tile
     const tile = new Path2D();
     tile.roundRect(32, 32, 960, 960, 210);
     const bg = g.createLinearGradient(0, 0, 0, 1024);
-    bg.addColorStop(0, '#1d1a22'); bg.addColorStop(1, '#09080c');
+    bg.addColorStop(0, stone ? '#161616' : '#1d1a22'); bg.addColorStop(1, stone ? '#050505' : '#09080c');
     g.fillStyle = bg; g.fill(tile);
     // Glow behind the gem
     const halo = g.createRadialGradient(512, 560, 40, 512, 560, 460);
@@ -31,12 +32,14 @@ async function draw(spec) {
       g.fillStyle = fill; g.fill();
     };
     const shade = (a, b) => { const r = g.createLinearGradient(0, 150, 0, 880); r.addColorStop(0, a); r.addColorStop(1, b); return r; };
-    poly([P.top, P.ul, P.mid], shade('#4a4553', '#1c1a22'));
-    poly([P.top, P.ur, P.mid], shade('#2c2933', '#0e0d12'));
-    poly([P.ul, P.mid, P.ll], shade('#25222c', '#0d0c11'));
-    poly([P.ur, P.mid, P.lr], shade('#17151b', '#050507'));
-    poly([P.ll, P.mid, P.lr, P.bot], shade('#1c1a21', '#060608'));
-    // Glass glints: light edges on the lit side, ember accent on the lower rim
+    const lit = k => '#' + [1, 3, 5].map(i => Math.round(parseInt(stone.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+    const facet = (a, b, ka, kb) => stone ? shade(lit(ka), lit(kb)) : shade(a, b);
+    poly([P.top, P.ul, P.mid], facet('#4a4553', '#1c1a22', 1, .3));
+    poly([P.top, P.ur, P.mid], facet('#2c2933', '#0e0d12', .66, .16));
+    poly([P.ul, P.mid, P.ll], facet('#25222c', '#0d0c11', .7, .2));
+    poly([P.ur, P.mid, P.lr], facet('#17151b', '#050507', .42, .09));
+    poly([P.ll, P.mid, P.lr, P.bot], facet('#1c1a21', '#060608', .6, .16));
+    // Glass glints: light edges on the lit side, the accent on the lower rim
     g.lineJoin = 'round'; g.lineCap = 'round';
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 9;
     g.beginPath(); g.moveTo(...P.ul); g.lineTo(...P.top); g.lineTo(...P.mid); g.stroke();
