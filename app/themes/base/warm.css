@@ -1,8 +1,8 @@
 /* Shared body of Obsidian's warm themes (Ember and the church-year themes). Each theme only
    sets its colours: --h/--s (panel hue, saturation), --t (text hue), the accent shades,
    --floor (behind the wallpaper) and --wall (how the wallpaper is dimmed).
-   Tokens like $Surface.Container are Cinny's (folds) colour variables; themes.js turns them
-   into the real hashed names of the bundled Cinny build. */
+   Tokens like $Surface.Container are the client's (folds) colour variables; themes.js turns them
+   into the real hashed names of the bundled client build. */
 html {
   --o: var(--obs-opacity, 0.8);
   background: var(--floor) !important;

@@ -1,5 +1,5 @@
 /* Applied under every theme: softer corners, shadows and quieter motion.
-   Cinny's class names are hashed, so this sticks to roles and element types. */
+   The client's class names are hashed, so this sticks to roles and element types. */
 html [role="menu"], html [role="dialog"], html [role="tooltip"] {
   border-radius: .875rem; box-shadow: 0 .75rem 2rem #00000059;
 }

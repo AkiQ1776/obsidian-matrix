@@ -125,7 +125,7 @@ html ::-webkit-scrollbar-thumb { background: rgb(232 226 218 / .16); }
 html ::-webkit-scrollbar-thumb:hover { background: rgb(255 72 0 / calc(.25 + var(--g) * .15)); }
 
 /* ---- Sidebar (space bar, left) ----------------------------------------------------------
-   Folds' hashed classes are stable for Cinny 4.12.8 (the build is pinned): _1ho1fyw0 = Sidebar,
+   Folds' hashed classes are stable for this client version (the build is pinned): _1ho1fyw0 = Sidebar,
    _1ho1fyw5 = the selected sidebar entry, _13qe89m6 = folds Badge (unread counts), t4fedt8 = nav item, coabsl0 = composer. */
 html body[class] ._1ho1fyw0 {
   background: linear-gradient(180deg, rgba(8, 8, 8, .72), rgba(1, 1, 1, .78)) !important;
@@ -154,7 +154,7 @@ html body[class] .t4fedt8 { border-radius: .75rem; }
 html body[class] [data-editable-name="RoomInput"] { caret-color: var(--accent); }
 html body[class] .coabsl0:focus-within { box-shadow: inset 0 0 0 1px rgb(255 72 0 / .65), 0 0 calc(var(--g) * 14px) rgb(255 72 0 / calc(var(--g) * .18)); }
 
-/* ---- Login page (markup: cinny AuthLayout; classes obs-auth*) ---------------------------- */
+/* ---- Login page (markup: AuthLayout; classes obs-auth*) ---------------------------- */
 html body[class] .obs-auth {
   background: radial-gradient(55% 45% at 50% 38%, rgb(255 72 0 / calc(var(--g) * .10)), transparent 70%) !important;
   background-image: radial-gradient(55% 45% at 50% 38%, rgb(255 72 0 / calc(var(--g) * .10)), transparent 70%) !important;

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Builds the Cinny web bundle and copies it into app/web, which main.js serves first.
-# Usage: scripts/build.sh            (npm ci only when cinny/node_modules is missing)
+# Builds the client's web bundle and copies it into app/web, which main.js serves first.
+# Usage: scripts/build.sh            (npm ci only when client/node_modules is missing)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Fresh checkout: fetch Cinny v4.12.8 and apply Obsidian's changes to it.
-if [ ! -d "$ROOT/cinny" ]; then
-  git clone --depth 1 --branch v4.12.8 https://github.com/cinnyapp/cinny.git "$ROOT/cinny"
-  git -C "$ROOT/cinny" apply "$ROOT/patches/cinny-v4.12.8.patch"
+# Fresh checkout: fetch the base client (pinned) and apply Obsidian's changes to it.
+if [ ! -d "$ROOT/client" ]; then
+  git clone --depth 1 --branch v4.12.8 https://github.com/cinnyapp/cinny.git "$ROOT/client"
+  git -C "$ROOT/client" apply "$ROOT/patches/client.patch"
 fi
-cd "$ROOT/cinny"
+cd "$ROOT/client"
 [ -d node_modules ] || npm ci --no-audit --no-fund
 npm run build
 rm -rf "$ROOT/app/web.new"

@@ -1,4 +1,4 @@
-// Obsidian's page-side half. Runs in the Cinny page AND in the Element Call iframe inside it
+// Obsidian's page-side half. Runs in the client page AND in the Element Call iframe inside it
 // (main.js sets nodeIntegrationInSubFrames), because calls and screen share live in the iframe.
 //   every frame: screen-share audio + light share, follow-system-audio, call stats, device-busy help
 //   top frame:   title bar, Obsidian Themes/Plugins settings pages, silent typing, link cleaning,
@@ -503,7 +503,7 @@ if (isTop) {
 
 if (isTop) {
 
-// Privacy defaults: on a fresh profile Cinny's own settings start private (seeded once, so
+// Privacy defaults: on a fresh profile the client's own settings start private (seeded once, so
 // anything you change later sticks). Read receipts go out as m.read.private (hideActivity),
 // link previews are off in every room, media loads only when clicked.
 try {
@@ -680,7 +680,7 @@ inPage(() => {
 
 // ---------------------------------------------------------------------------------------
 // UI in the page: the slim title bar, the "Obsidian Themes" / "Obsidian Plugins" settings pages,
-// and the holiday question. Cinny's colours are hashed variables; main.js maps them (VARS).
+// and the holiday question. The client's colours are hashed variables; main.js maps them (VARS).
 // ---------------------------------------------------------------------------------------
 const obsUi = async (platform) => {
   const VARS = await window.obsThemes('vars') || {};
@@ -707,7 +707,7 @@ const obsUi = async (platform) => {
   #obs-titlebar svg { width: 10px; height: 10px; }
 
   [data-obs-item].obs-on { background: $Background.ContainerActive; }
-  /* While one of our pages is open, Cinny's own selected entry stops looking selected. */
+  /* While one of our pages is open, the client's own selected entry stops looking selected. */
   .obs-own-open > [aria-pressed="true"]:not([data-obs-item]) { background: transparent !important; }
   #obs-panel { position: absolute; top: 0; bottom: 0; right: 0; z-index: 50; overflow-y: auto; padding: 28px 40px 60px; box-sizing: border-box; }
   #obs-panel h1 { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
@@ -931,7 +931,7 @@ const obsUi = async (platform) => {
   }
 
   // Settings page structure: PageRoot = [nav, line, page]. The page is hidden while ours is open and
-  // ours copies its classes, so it gets Cinny's own surface colours (and the theme on top of them).
+  // ours copies its classes, so it gets the client's own surface colours (and the theme on top of them).
   const findNav = () => {
     const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'About' && b.parentElement.querySelectorAll('button').length >= 5);
     if (!btn) return null;
@@ -976,7 +976,7 @@ const obsUi = async (platform) => {
     }
   }
 
-  // Adds the entries to Cinny's Settings menu (right above "About") whenever Settings opens.
+  // Adds the entries to the client's Settings menu (right above "About") whenever Settings opens.
   function addTab() {
     const f = findNav();
     if (!f) { if (open) hide(); return; }
@@ -1044,7 +1044,7 @@ webFrame.executeJavaScript('(' + (() => {
 }).toString() + ')()');
 }
 
-// "Fill from 1Password" button under Cinny's login form (same as Ctrl+Shift+L).
+// "Fill from 1Password" button under the client's login form (same as Ctrl+Shift+L).
 if (process.isMainFrame) {
   let opOk = null;
   const addOpButton = async () => {

@@ -1,8 +1,8 @@
 diff --git a/config.json b/config.json
-index a61bb96..c29b9eb 100644
+index a61bb96..8cca8b7 100644
 --- a/config.json
 +++ b/config.json
-@@ -1,6 +1,6 @@
+@@ -1,12 +1,11 @@
  {
 -  "defaultHomeserver": 1,
 -  "homeserverList": ["converser.eu", "matrix.org", "mozilla.org", "unredacted.org", "xmr.se"],
@@ -11,8 +11,14 @@ index a61bb96..c29b9eb 100644
    "allowCustomHomeservers": true,
  
    "featuredCommunities": {
+     "openAsDefault": false,
+     "spaces": [
+-      "#cinny:matrix.org",
+       "#community:matrix.org",
+       "#space:unredacted.org",
+       "#librewolf-community:matrix.org",
 diff --git a/index.html b/index.html
-index 2eefeee..bc6c968 100644
+index 2eefeee..f8f8e91 100644
 --- a/index.html
 +++ b/index.html
 @@ -4,8 +4,8 @@
@@ -42,6 +48,17 @@ index 2eefeee..bc6c968 100644
      <meta
        property="og:description"
        content="A Matrix client where you can enjoy the conversation using simple, elegant and secure interface protected by e2ee with the power of open source."
+@@ -29,8 +28,8 @@
+ 
+     <link rel="manifest" href="/manifest.json" />
+     <meta name="mobile-web-app-capable" content="yes" />
+-    <meta name="application-name" content="Cinny" />
+-    <meta name="apple-mobile-web-app-title" content="Cinny" />
++    <meta name="application-name" content="Obsidian" />
++    <meta name="apple-mobile-web-app-title" content="Obsidian" />
+     <meta name="apple-mobile-web-app-capable" content="yes" />
+     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+ 
 diff --git a/public/manifest.json b/public/manifest.json
 index acdcd00..6ce5537 100644
 --- a/public/manifest.json
@@ -349,6 +366,19 @@ index 0000000..59670b0
 +    </Box>
 +  );
 +}
+diff --git a/src/app/features/settings/devices/LocalBackup.tsx b/src/app/features/settings/devices/LocalBackup.tsx
+index 00128c8..6136b10 100644
+--- a/src/app/features/settings/devices/LocalBackup.tsx
++++ b/src/app/features/settings/devices/LocalBackup.tsx
+@@ -28,7 +28,7 @@ function ExportKeys() {
+         const blob = new Blob([encKeys], {
+           type: 'text/plain;charset=us-ascii',
+         });
+-        FileSaver.saveAs(blob, 'cinny-keys.txt');
++        FileSaver.saveAs(blob, 'obsidian-keys.txt');
+       },
+       [mx]
+     )
 diff --git a/src/app/features/settings/notifications/SystemNotification.tsx b/src/app/features/settings/notifications/SystemNotification.tsx
 index e0df06d..2566b21 100644
 --- a/src/app/features/settings/notifications/SystemNotification.tsx
@@ -621,7 +651,7 @@ index ce952bf..1c904a2 100644
      if (notification) {
        setFavicon(highlight ? LogoHighlightSVG : LogoUnreadSVG);
 diff --git a/src/app/pages/client/WelcomePage.tsx b/src/app/pages/client/WelcomePage.tsx
-index 6a25392..ab5b500 100644
+index 6a25392..5a5c84c 100644
 --- a/src/app/pages/client/WelcomePage.tsx
 +++ b/src/app/pages/client/WelcomePage.tsx
 @@ -1,7 +1,7 @@
@@ -633,7 +663,7 @@ index 6a25392..ab5b500 100644
  
  export function WelcomePage() {
    return (
-@@ -14,11 +14,11 @@ export function WelcomePage() {
+@@ -14,17 +14,17 @@ export function WelcomePage() {
        >
          <PageHeroSection>
            <PageHero
@@ -646,5 +676,41 @@ index 6a25392..ab5b500 100644
 -                Yet another matrix client.{' '}
 +                A private Matrix client.{' '}
                  <a
-                   href="https://github.com/cinnyapp/cinny/releases"
+-                  href="https://github.com/cinnyapp/cinny/releases"
++                  href="https://github.com/AkiQ1776/obsidian-matrix/releases"
                    target="_blank"
+                   rel="noreferrer noopener"
+                 >
+-                  v4.12.8
++                  v0.1.0-alpha.2
+                 </a>
+               </span>
+             }
+@@ -33,7 +33,7 @@ export function WelcomePage() {
+               <Box grow="Yes" style={{ maxWidth: toRem(300) }} direction="Column" gap="300">
+                 <Button
+                   as="a"
+-                  href="https://github.com/cinnyapp/cinny"
++                  href="https://github.com/AkiQ1776/obsidian-matrix"
+                   target="_blank"
+                   rel="noreferrer noopener"
+                   before={<Icon size="200" src={Icons.Code} />}
+@@ -42,18 +42,6 @@ export function WelcomePage() {
+                     Source Code
+                   </Text>
+                 </Button>
+-                <Button
+-                  as="a"
+-                  href="https://cinny.in/#sponsor"
+-                  target="_blank"
+-                  rel="noreferrer noopener"
+-                  fill="Soft"
+-                  before={<Icon size="200" src={Icons.Heart} />}
+-                >
+-                  <Text as="span" size="B400" truncate>
+-                    Support
+-                  </Text>
+-                </Button>
+               </Box>
+             </Box>
+           </PageHero>

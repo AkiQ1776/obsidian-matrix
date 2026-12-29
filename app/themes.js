@@ -181,9 +181,9 @@ function readBase(name) {
   try { return tokens(fs.readFileSync(path.join(BUILTIN_DIR, 'base', name + '.css'), 'utf8')); } catch { return ''; }
 }
 
-// Cinny's colours are folds/vanilla-extract variables with hashed names, in a fixed order.
+// The client's colours are folds/vanilla-extract variables with hashed names, in a fixed order.
 // Themes write $Surface.Container (or var($Surface.Container)); this turns each token into
-// the real name found in the bundled Cinny stylesheet.
+// the real name found in the bundled client stylesheet.
 const COLOR_KEYS = [
   ...['Background', 'Surface', 'SurfaceVariant'].flatMap(g => ['Container', 'ContainerHover', 'ContainerActive', 'ContainerLine', 'OnContainer'].map(k => `${g}.${k}`)),
   ...['Primary', 'Secondary', 'Success', 'Warning', 'Critical'].flatMap(g => ['Main', 'MainHover', 'MainActive', 'MainLine', 'OnMain', 'Container', 'ContainerHover', 'ContainerActive', 'ContainerLine', 'OnContainer'].map(k => `${g}.${k}`)),

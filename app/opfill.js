@@ -1,5 +1,5 @@
 // 1Password fill for Obsidian. Asks the 1Password CLI (`op`, unlocked through the
-// desktop app's own prompt) for Matrix logins and fills Cinny's login form. With more
+// desktop app's own prompt) for Matrix logins and fills the client's login form. With more
 // than one login it shows a small picker (titles only). Nothing is stored by Obsidian.
 const { execFile } = require('child_process');
 const fs = require('fs');

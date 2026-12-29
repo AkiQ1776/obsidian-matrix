@@ -1,4 +1,4 @@
-// Runs inside Cinny's page (injected by main.js). Draws the active church-year theme's
+// Runs inside the client's page (injected by main.js). Draws the active church-year theme's
 // symbol as a small picture you can drag anywhere and click: Advent candles burn for the
 // Sundays that have come, Tenebrae candles go out one by one on Good Friday, the stone rolls
 // from the tomb at Easter, and so on. Where you drop it is remembered per theme.

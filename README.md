@@ -1,53 +1,56 @@
 # Obsidian
 
-A private Matrix client for Linux, built on [Cinny](https://github.com/cinnyapp/cinny) and wrapped in Electron.
+A Matrix client for Linux with encrypted calls and screen sharing that has sound. No connection to Obsidian.md, the notes app.
 
-> **Alpha.** Expect rough edges. Calls and streaming with sound work on Linux, but have only been tried in a small number of real calls.
+Still an alpha. Calls and streaming work on Linux but haven't seen much real use yet.
 
-## What it adds to Cinny
+![A call with a shared screen and two cameras](docs/call.png)
 
-- **Private out of the box.** On first run it turns on:
-  - private read receipts;
-  - typing indicators and online status hidden;
-  - link previews off;
-  - media that loads only when you click it;
-  - encryption for new rooms.
+## Screen sharing
 
-  It also blocks Element Call's analytics and crash reporting, turns off Chromium's background calls and crash reporter, and keeps your local IP out of calls.
-- **Discord-style streaming.** A Go-live picker lets you choose quality (720p, 1080p, 1440p or Source, at 30 or 60 fps) and whether to share sound. It prefers hardware AV1, VP9 or H264 encoding. Viewers double-click a stream to watch it fullscreen.
-- **Stream sound without echo.** On PipeWire, shared audio comes from a virtual mic that carries every app's sound except Obsidian's own, so viewers don't hear the call back. You can leave single apps out in the Go-live picker or, during a stream, in Settings > Obsidian Plugins.
-- **A look of its own.** The default *Obsidian* theme is drawn from the app icon: volcanic-glass panels, frosted and rounded, warm off-white text and ember-orange accents only on focus, selected items and unread markers. It restyles the login page (gem, wordmark, glass card, matrix.org preselected), the sidebar and room list, the Go-live picker and the Element Call screen. The glow is one knob, `--obs-glow` (0 off, 1 subtle, 2 strong), in `app/themes/obsidian.css`.
-- **Themes.** It comes with themes and a church-year calendar (LCMS), and loads your own CSS from `~/.config/obsidian-matrix/quickCss.css`.
-- **Plugins.** Silent typing, clean links (tracking parameters removed), X links sent as fixupx, a Bluesky preview hider, and a blur button for media.
-- **1Password.** If the `op` CLI is installed, it fills your Matrix login.
-- **Diagnostics.** A report is sent only when you press Send, and you see the full report first.
+Pick a quality (720p up to source, 30 or 60 fps) and which apps your viewers should hear. Obsidian's own sound is left out, so nobody hears themselves back.
 
-## Install (Linux)
+<img src="docs/go-live.png" width="720" alt="Go live window">
 
-Get one file from [Releases](https://github.com/AkiQ1776/obsidian-matrix/releases). Electron is included. All three are for 64-bit PCs (x86_64).
+Calls in encrypted rooms are end-to-end encrypted, including the camera, the screen and its sound. Calls in unencrypted rooms are not. New rooms are encrypted by default.
 
-| Your system | File | Install |
-|---|---|---|
-| Arch, CachyOS, EndeavourOS, Manjaro | `.pkg.tar.zst` | `sudo pacman -U ./obsidian-matrix-*.pkg.tar.zst` |
-| Debian, Ubuntu, Mint, Pop!_OS | `.deb` | `sudo apt install ./obsidian-matrix_*.deb` |
-| Others (Fedora, openSUSE, ...) | `.AppImage` | `chmod +x Obsidian-Matrix-*.AppImage`, then open it |
+Video is H264 and uses the graphics card when it can. If a friend can't see your stream, turn on "Compatible call video" to switch to VP8.
 
-On Ubuntu 23.10 and newer use the `.deb`: Ubuntu blocks the sandbox for AppImages.
+## Other features
 
-**Stream sound** needs PipeWire as the sound system, plus `pactl`, `pw-dump` and `pw-link`. Without them you can still share your screen, and Obsidian tells you what is missing.
+- Private defaults: private read receipts, typing and online status hidden, no link previews, media loads on click
+- Blocks Element Call's analytics and crash reporting, and keeps your local IP out of calls
+- Themes, plus your own CSS in `~/.config/obsidian-matrix/quickCss.css`
+- Plugins: silent typing, clean links, fixupx links, Bluesky preview hider, media blur
+- Several accounts, one open at a time
+- Login fill from 1Password if you have the `op` CLI
+- Diagnostics are only sent when you press Send, and you see the report first
 
-Your settings live in `~/.config/obsidian-matrix/`.
+<img src="docs/themes.png" width="720" alt="Themes page">
 
-## Build from source
+## Install
+
+Downloads are on the [Releases](https://github.com/AkiQ1776/obsidian-matrix/releases) page (x86_64 only). The black theme, several accounts and the app list for stream sound are newer than alpha.2, so build from source if you want those now.
+
+| System | Install |
+|---|---|
+| Arch, CachyOS, Manjaro | `sudo pacman -U ./obsidian-matrix-*.pkg.tar.zst` |
+| Debian, Ubuntu, Mint | `sudo apt install ./obsidian-matrix_*.deb` |
+| Others | `chmod +x Obsidian-Matrix-*.AppImage`, then open it |
+
+On Ubuntu 23.10 or newer use the `.deb`, because Ubuntu blocks the AppImage sandbox.
+
+Stream sound needs PipeWire, `pactl`, `pw-dump` and `pw-link`.
+
+## Building
 
 ```sh
-scripts/build.sh    # clones Cinny v4.12.8, applies patches/cinny-v4.12.8.patch, builds into app/web
-scripts/obsidian-matrix    # uses your installed Electron 44
-scripts/install-launcher.sh   # optional: menu entry (--remove undoes it)
-scripts/package.sh  # optional: makes the three downloads
+scripts/build.sh             # fetches Cinny, applies the patch, builds into app/web
+scripts/obsidian-matrix      # run it (needs Electron 44)
+scripts/install-launcher.sh  # menu entry, --remove to undo
+scripts/package.sh           # pacman, deb and AppImage packages
 ```
 
 ## License
 
-AGPL-3.0, the same as Cinny. Obsidian's changes to Cinny are in `patches/`, and the Electron shell is in `app/`.
-Obsidian has no connection to Obsidian.md, the note-taking app.
+AGPL-3.0. Based on [Cinny](https://github.com/cinnyapp/cinny) 4.12.8, with the changes to it in `patches/`.

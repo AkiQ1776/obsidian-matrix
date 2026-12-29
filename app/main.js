@@ -1,4 +1,4 @@
-// Obsidian: Electron shell for the Cinny Matrix client (bundle in ./web or ../cinny/dist).
+// Obsidian: Electron shell for the Matrix client (bundle in ./web or ../client/dist).
 // Frosted auto-hiding title bar, tray with unread badge, themes, plugins, diagnostics, and
 // screen share with audio. Linux (CachyOS/KDE) is the main target; Windows-only or
 // Linux-only pieces are guarded by process.platform.
@@ -58,7 +58,7 @@ if (IS_LINUX) {
 }
 shareaudio.setOwnName(NAME);
 
-const DIST = [path.join(__dirname, 'web'), path.join(__dirname, '..', 'cinny', 'dist')]
+const DIST = [path.join(__dirname, 'web'), path.join(__dirname, '..', 'client', 'dist')]
   .find(d => fs.existsSync(path.join(d, 'index.html')));
 themes.setWebDir(DIST);
 
@@ -71,8 +71,8 @@ const DENY_HOSTS = /(^|\.)(posthog\.com|sentry\.io|element\.io|googleapis\.com|g
 
 let win, tray, unread = 0, quitting = false;
 
-// Serve the bundle. Unknown paths fall back to the nearest index.html (Cinny and
-// Element Call are both single-page apps), which is what broke cinny-desktop's calls.
+// Serve the bundle. Unknown paths fall back to the nearest index.html (the client and
+// Element Call are both single-page apps), and calls break without this.
 function serve(ses) {
   ses.protocol.handle('app', req => {
     const rel = decodeURIComponent(new globalThis.URL(req.url).pathname);
